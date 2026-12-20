@@ -7,15 +7,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Budto_Мост" />
   <title>Budto_Мост</title>
-  <!-- Лёгкий клиент MQTT поверх WebSocket для мгновенного поиска устройств через резервные облачные узлы -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <!-- Лёгкая библиотека генерации QR-кодов из разрешённого CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --bg-base: #f2f3f7;
-      --glass-card: rgba(255, 255, 255, 0.76);
-      --glass-sub: rgba(255, 255, 255, 0.6);
-      --glass-input: rgba(255, 255, 255, 0.88);
-      --glass-border: rgba(255, 255, 255, 0.92);
+      --glass-card: rgba(255, 255, 255, 0.78);
+      --glass-sub: rgba(255, 255, 255, 0.62);
+      --glass-input: rgba(255, 255, 255, 0.9);
+      --glass-border: rgba(255, 255, 255, 0.94);
       --hairline: rgba(0, 0, 0, 0.07);
       --text-primary: #1d1d1f;
       --text-secondary: #6e6e73;
@@ -114,7 +114,7 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.85);
       border: 1px solid var(--hairline);
       font-size: 12px;
       font-weight: 500;
@@ -174,7 +174,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       margin-top: 6px;
     }
 
@@ -189,11 +189,11 @@
     }
 
     .icon-btn {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       border: 1px solid var(--hairline);
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
       color: var(--text-secondary);
       display: inline-flex;
       align-items: center;
@@ -202,13 +202,47 @@
       transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
 
-    .icon-btn:hover {
+    .icon-btn:hover,
+    .icon-btn.active {
       background: #ffffff;
       color: var(--accent);
+      border-color: rgba(0, 122, 255, 0.3);
     }
 
     .icon-btn:active {
       transform: scale(0.93);
+    }
+
+    /* Контейнер QR-кода */
+    .qr-drawer {
+      margin-top: 14px;
+      padding: 14px;
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1px solid var(--hairline);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+    }
+
+    .qr-drawer.open {
+      display: flex;
+    }
+
+    #qrCanvasBox {
+      padding: 6px;
+      background: #ffffff;
+      border-radius: 10px;
+      line-height: 0;
+    }
+
+    .qr-caption {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+      max-width: 240px;
     }
 
     .connect-row {
@@ -287,7 +321,7 @@
       position: relative;
       border-radius: 22px;
       border: 1.5px dashed rgba(0, 122, 255, 0.28);
-      background: rgba(255, 255, 255, 0.56);
+      background: rgba(255, 255, 255, 0.58);
       padding: 24px 16px;
       text-align: center;
       cursor: pointer;
@@ -296,7 +330,7 @@
 
     .drop-zone:hover,
     .drop-zone.dragover {
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
       border-color: var(--accent);
     }
 
@@ -412,7 +446,7 @@
     }
 
     .feed-item {
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.85);
       border: 1px solid var(--glass-border);
       border-radius: 16px;
       padding: 12px 14px;
@@ -541,7 +575,7 @@
         </div>
       </div>
 
-      <div class="status-pill" id="statusPill" title="Нажмите для обновления связи">
+      <div class="status-pill" id="statusPill" title="Нажмите для перезапуска связи">
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">Поиск сети...</span>
       </div>
@@ -558,6 +592,19 @@
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
           </button>
+          <button class="icon-btn" id="qrToggleBtn" title="Показать QR-код для быстрого подключения" aria-label="Показать QR-код">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+          </button>
+        </div>
+
+        <div class="qr-drawer" id="qrDrawer">
+          <div id="qrCanvasBox"></div>
+          <div class="qr-caption">Наведите камеру телефона: откроется страница и сразу соединится с этим устройством</div>
         </div>
       </div>
 
@@ -617,21 +664,17 @@
 
   <script>
     (() => {
-      // Набор быстрых независимых облачных узлов (WSS) — если первый недоступен, мгновенно берётся следующий
-      const BROKERS = [
-        { host: 'broker.emqx.io', port: 8084, path: '/mqtt' },
-        { host: 'broker.hivemq.com', port: 8884, path: '/mqtt' },
-        { host: 'test.mosquitto.org', port: 8081, path: '' }
-      ];
-
-      const TOPIC_ROOT = 'budto-most-secure-v2/';
-      const CHUNK_SIZE = 32 * 1024; // 32 КБ — оптимальный размер пакета для мобильных браузеров
+      const CHUNK_SIZE = 32 * 1024;
+      const TOPIC_PREFIX = 'budto-most-v4/';
 
       const statusPill = document.getElementById('statusPill');
       const statusDot = document.getElementById('statusDot');
       const statusText = document.getElementById('statusText');
       const myCodeEl = document.getElementById('myCode');
       const copyCodeBtn = document.getElementById('copyCodeBtn');
+      const qrToggleBtn = document.getElementById('qrToggleBtn');
+      const qrDrawer = document.getElementById('qrDrawer');
+      const qrCanvasBox = document.getElementById('qrCanvasBox');
       const remoteCodeInput = document.getElementById('remoteCodeInput');
       const connectBtn = document.getElementById('connectBtn');
       const dropZone = document.getElementById('dropZone');
@@ -643,9 +686,9 @@
       const clearFeedBtn = document.getElementById('clearFeedBtn');
       const toastEl = document.getElementById('toast');
 
-      let mqttClient = null;
-      let brokerIndex = 0;
-      let brokerReady = false;
+      let ws = null;
+      let serverIndex = 0;
+      let serverReady = false;
       let myCode = '';
       let targetCode = '';
       let pc = null;
@@ -653,7 +696,77 @@
       let isConnected = false;
       let toastTimer = null;
       let connectTimeout = null;
+      let pingTimer = null;
+      let qrRenderedForCode = '';
+
+      // Автоматическое считывание кода из ссылки при сканировании QR-кода (?to=123456)
+      const urlParams = new URLSearchParams(window.location.search);
+      let autoConnectTarget = (urlParams.get('to') || '').replace(/\D/g, '').slice(0, 6);
+      if (autoConnectTarget.length === 6) {
+        remoteCodeInput.value = autoConnectTarget;
+      }
+
       const incomingFiles = new Map();
+      let activeFileId = null;
+
+      // Стабильные облачные MQTT-брокеры по чистому WebSocket (поддержка стандартного порта 443 и 8084)
+      const BROKER_URLS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+
+      // Кодирование и декодирование компактного MQTT v3.1.1 пакета поверх чистого браузерного WebSocket (без внешних библиотек)
+      function encodeStr(str) {
+        const bytes = new TextEncoder().encode(str);
+        const out = new Uint8Array(2 + bytes.length);
+        out[0] = (bytes.length >> 8) & 0xff;
+        out[1] = bytes.length & 0xff;
+        out.set(bytes, 2);
+        return out;
+      }
+
+      function encodeRemainingLength(len) {
+        const bytes = [];
+        do {
+          let digit = len % 128;
+          len = Math.floor(len / 128);
+          if (len > 0) digit |= 0x80;
+          bytes.push(digit);
+        } while (len > 0);
+        return new Uint8Array(bytes);
+      }
+
+      function concatBytes(...arrays) {
+        const total = arrays.reduce((sum, a) => sum + a.length, 0);
+        const res = new Uint8Array(total);
+        let offset = 0;
+        for (const a of arrays) {
+          res.set(a, offset);
+          offset += a.length;
+        }
+        return res;
+      }
+
+      function buildMqttConnect(clientId) {
+        const varHeader = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x1e]);
+        const payload = encodeStr(clientId);
+        const rem = encodeRemainingLength(varHeader.length + payload.length);
+        return concatBytes(new Uint8Array([0x10]), rem, varHeader, payload);
+      }
+
+      function buildMqttSubscribe(packetId, topic) {
+        const varHeader = new Uint8Array([(packetId >> 8) & 0xff, packetId & 0xff]);
+        const payload = concatBytes(encodeStr(topic), new Uint8Array([0x00]));
+        const rem = encodeRemainingLength(varHeader.length + payload.length);
+        return concatBytes(new Uint8Array([0x82]), rem, varHeader, payload);
+      }
+
+      function buildMqttPublish(topic, text) {
+        const topicBytes = encodeStr(topic);
+        const msgBytes = new TextEncoder().encode(text);
+        const rem = encodeRemainingLength(topicBytes.length + msgBytes.length);
+        return concatBytes(new Uint8Array([0x30]), rem, topicBytes, msgBytes);
+      }
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -680,6 +793,29 @@
         return String(100000 + (arr[0] % 900000));
       }
 
+      function renderQRCode() {
+        if (!myCode || qrRenderedForCode === myCode) return;
+        qrCanvasBox.innerHTML = '';
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareUrl = `${baseUrl}?to=${myCode}`;
+
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrCanvasBox, {
+            text: shareUrl,
+            width: 176,
+            height: 176,
+            colorDark: '#1d1d1f',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          qrRenderedForCode = myCode;
+        } else {
+          qrCanvasBox.textContent = shareUrl;
+          qrCanvasBox.style.fontSize = '12px';
+          qrCanvasBox.style.wordBreak = 'break-all';
+        }
+      }
+
       function updateUIState() {
         if (isConnected) {
           setStatus('connected', 'Подключено');
@@ -690,16 +826,19 @@
           dropZone.classList.remove('disabled');
           textInput.disabled = false;
           sendTextBtn.disabled = false;
+          qrDrawer.classList.remove('open');
+          qrToggleBtn.classList.remove('active');
         } else {
-          if (brokerReady) {
+          if (serverReady) {
             setStatus('ready', 'Готов к связи');
             myCodeEl.textContent = myCode;
+            renderQRCode();
           } else {
-            setStatus('', 'Поиск узла...');
+            setStatus('', 'Поиск сети...');
           }
           connectBtn.textContent = 'Соединить';
           connectBtn.classList.remove('disconnect-btn');
-          connectBtn.disabled = !(brokerReady && remoteCodeInput.value.trim().length === 6);
+          connectBtn.disabled = !(serverReady && remoteCodeInput.value.trim().length === 6);
           remoteCodeInput.disabled = false;
           dropZone.classList.add('disabled');
           textInput.disabled = true;
@@ -707,79 +846,123 @@
         }
       }
 
-      function connectBroker(index) {
-        if (typeof Paho === 'undefined') {
-          setStatus('error', 'Нет доступа к сети');
-          showToast('Модуль связи заблокирован браузером');
-          return;
-        }
-
-        brokerIndex = index % BROKERS.length;
-        const b = BROKERS[brokerIndex];
-        brokerReady = false;
+      function connectSignaling(idx) {
+        serverIndex = idx % BROKER_URLS.length;
+        serverReady = false;
         updateUIState();
 
         if (!myCode) {
           myCode = generate6DigitCode();
         }
 
-        const clientId = 'bm_' + myCode + '_' + Math.random().toString(36).slice(2, 7);
+        clearInterval(pingTimer);
+        if (ws) {
+          try { ws.close(); } catch (e) {}
+          ws = null;
+        }
+
+        const url = BROKER_URLS[serverIndex];
         try {
-          if (mqttClient && mqttClient.isConnected()) {
-            mqttClient.disconnect();
-          }
-        } catch (e) {}
+          ws = new WebSocket(url, ['mqtt']);
+          ws.binaryType = 'arraybuffer';
+        } catch (e) {
+          setTimeout(() => connectSignaling(serverIndex + 1), 1500);
+          return;
+        }
 
-        mqttClient = new Paho.MQTT.Client(b.host, b.port, b.path, clientId);
-
-        // Жёсткий тайм-аут 4 секунды на попытку подключения к брокеру — без зависаний
         const fallbackTimer = setTimeout(() => {
-          if (!brokerReady) {
-            connectBroker(brokerIndex + 1);
+          if (!serverReady) {
+            connectSignaling(serverIndex + 1);
           }
-        }, 4000);
+        }, 4500);
 
-        mqttClient.onConnectionLost = () => {
-          brokerReady = false;
+        ws.onopen = () => {
+          const clientId = 'bm_' + myCode + '_' + Math.random().toString(36).slice(2, 7);
+          ws.send(buildMqttConnect(clientId));
+        };
+
+        ws.onmessage = (event) => {
+          const data = new Uint8Array(event.data);
+          if (data.length < 2) return;
+          const packetType = data[0] & 0xf0;
+
+          // CONNACK (0x20) — брокер подтвердил вход
+          if (packetType === 0x20) {
+            clearTimeout(fallbackTimer);
+            ws.send(buildMqttSubscribe(1, TOPIC_PREFIX + myCode));
+            serverReady = true;
+            updateUIState();
+
+            pingTimer = setInterval(() => {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(new Uint8Array([0xc0, 0x00])); // MQTT PINGREQ
+              }
+            }, 20000);
+
+            // Если перешли по QR-коду (?to=XXXXXX), сразу начинаем соединение
+            if (autoConnectTarget && autoConnectTarget.length === 6 && autoConnectTarget !== myCode) {
+              const target = autoConnectTarget;
+              autoConnectTarget = '';
+              setTimeout(() => startCall(target), 250);
+            }
+            return;
+          }
+
+          // PUBLISH (0x30) — входящее сигнальное сообщение
+          if (packetType === 0x30) {
+            try {
+              let pos = 1;
+              let multiplier = 1;
+              let remLen = 0;
+              let byte = 0;
+              do {
+                byte = data[pos++];
+                remLen += (byte & 127) * multiplier;
+                multiplier *= 128;
+              } while ((byte & 128) !== 0);
+
+              const topicLen = (data[pos] << 8) | data[pos + 1];
+              pos += 2 + topicLen;
+
+              // Если QoS > 0, пропускаем 2 байта Packet ID
+              if ((data[0] & 0x06) > 0) {
+                pos += 2;
+              }
+
+              const jsonStr = new TextDecoder().decode(data.slice(pos));
+              const payload = JSON.parse(jsonStr);
+              if (payload && payload.from) {
+                handleSignalMessage(payload);
+              }
+            } catch (e) {}
+          }
+        };
+
+        ws.onerror = () => {
+          clearTimeout(fallbackTimer);
+          serverReady = false;
+          updateUIState();
+        };
+
+        ws.onclose = () => {
+          clearTimeout(fallbackTimer);
+          clearInterval(pingTimer);
+          serverReady = false;
           if (!isConnected) {
             updateUIState();
-            setTimeout(() => connectBroker(brokerIndex + 1), 1000);
+            setTimeout(() => connectSignaling(serverIndex + 1), 1500);
           }
         };
-
-        mqttClient.onMessageArrived = (message) => {
-          try {
-            const payload = JSON.parse(message.payloadString);
-            handleSignalMessage(payload);
-          } catch (e) {}
-        };
-
-        mqttClient.connect({
-          useSSL: true,
-          timeout: 4,
-          keepAliveInterval: 20,
-          onSuccess: () => {
-            clearTimeout(fallbackTimer);
-            brokerReady = true;
-            mqttClient.subscribe(TOPIC_ROOT + myCode);
-            updateUIState();
-          },
-          onFailure: () => {
-            clearTimeout(fallbackTimer);
-            connectBroker(brokerIndex + 1);
-          }
-        });
       }
 
       function sendSignal(toCode, obj) {
-        if (!mqttClient || !brokerReady) return;
-        const msg = new Paho.MQTT.Message(JSON.stringify({ ...obj, from: myCode }));
-        msg.destinationName = TOPIC_ROOT + toCode;
-        mqttClient.send(msg);
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const payload = JSON.stringify({ ...obj, from: myCode });
+        ws.send(buildMqttPublish(TOPIC_PREFIX + toCode, payload));
       }
 
       function createPeerConnection(remote) {
-        cleanupWebRTC(false);
+        cleanupWebRTC();
         targetCode = remote;
 
         pc = new RTCPeerConnection({
@@ -800,7 +983,7 @@
           if (!pc) return;
           if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
             if (isConnected) {
-              cleanupWebRTC(true);
+              cleanupWebRTC();
               showToast('Соединение завершено');
             }
           }
@@ -821,18 +1004,22 @@
           if (/^\d{6}$/.test(targetCode)) {
             remoteCodeInput.value = targetCode;
           }
+          // Очищаем ?to= из адресной строки после успешного соединения
+          if (window.location.search) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
           updateUIState();
           showToast('Устройства соединены');
         };
 
         dc.onclose = () => {
-          cleanupWebRTC(true);
+          cleanupWebRTC();
           showToast('Связь закрыта');
         };
 
         dc.onerror = () => {
-          cleanupWebRTC(true);
-          showToast('Ошибка канала передачи');
+          cleanupWebRTC();
+          showToast('Ошибка передачи');
         };
 
         dc.onmessage = (e) => {
@@ -846,7 +1033,7 @@
         };
       }
 
-      function cleanupWebRTC(notifyUser) {
+      function cleanupWebRTC() {
         clearTimeout(connectTimeout);
         isConnected = false;
         if (dc) {
@@ -861,9 +1048,6 @@
       }
 
       async function handleSignalMessage(msg) {
-        if (!msg || !msg.from) return;
-
-        // Если уже соединены с другим устройством — игнорируем посторонние запросы
         if (isConnected && msg.from !== targetCode) return;
 
         if (msg.type === 'offer') {
@@ -901,14 +1085,11 @@
 
         connectTimeout = setTimeout(() => {
           if (!isConnected) {
-            cleanupWebRTC(false);
-            showToast('Код не отвечает. Проверьте цифры на втором экране');
+            cleanupWebRTC();
+            showToast('Устройство не ответило. Проверьте 6 цифр');
           }
         }, 12000);
       }
-
-      // Лента передач и приём файлов
-      let currentIncomingId = null;
 
       function createFeedCard({ title, meta, withProgress = false }) {
         feedSection.hidden = false;
@@ -970,7 +1151,7 @@
         }
 
         if (data.type === 'file-start') {
-          currentIncomingId = data.id;
+          activeFileId = data.id;
           const card = createFeedCard({
             title: data.name,
             meta: `Получение • ${formatSize(data.size)}`,
@@ -1008,14 +1189,14 @@
 
           downloadLink.click();
           incomingFiles.delete(data.id);
-          currentIncomingId = null;
+          if (activeFileId === data.id) activeFileId = null;
           showToast('Файл получен');
         }
       }
 
       function handleBinaryChunk(buffer) {
-        if (!currentIncomingId) return;
-        const entry = incomingFiles.get(currentIncomingId);
+        if (!activeFileId) return;
+        const entry = incomingFiles.get(activeFileId);
         if (!entry) return;
         entry.chunks.push(buffer);
         entry.received += buffer.byteLength;
@@ -1026,7 +1207,22 @@
         entry.card.metaEl.textContent = `Получение ${pct}% • ${formatSize(entry.size)}`;
       }
 
-      async function sendFile(file) {
+      const sendQueue = [];
+      let isSending = false;
+
+      async function processSendQueue() {
+        if (isSending || sendQueue.length === 0) return;
+        isSending = true;
+
+        while (sendQueue.length > 0) {
+          const file = sendQueue.shift();
+          await sendSingleFile(file);
+        }
+
+        isSending = false;
+      }
+
+      async function sendSingleFile(file) {
         if (!dc || dc.readyState !== 'open') {
           showToast('Сначала соедините устройства');
           return;
@@ -1079,6 +1275,13 @@
         card.metaEl.textContent = `Отправлено • ${formatSize(file.size)}`;
       }
 
+      function enqueueFiles(files) {
+        for (const f of files) {
+          sendQueue.push(f);
+        }
+        processSendQueue();
+      }
+
       function sendText() {
         const value = textInput.value.trim();
         if (!value) return;
@@ -1115,17 +1318,26 @@
         document.body.removeChild(temp);
       }
 
-      // События
       statusPill.addEventListener('click', () => {
         if (!isConnected) {
-          showToast('Смена облачного узла...');
-          connectBroker(brokerIndex + 1);
+          showToast('Переподключение...');
+          connectSignaling(serverIndex + 1);
         }
       });
 
       copyCodeBtn.addEventListener('click', () => {
         if (!myCode) return;
         copyTextFallback(myCode, 'Код ' + myCode + ' скопирован');
+      });
+
+      qrToggleBtn.addEventListener('click', () => {
+        if (!myCode) {
+          showToast('Дождитесь появления 6 цифр');
+          return;
+        }
+        renderQRCode();
+        const opened = qrDrawer.classList.toggle('open');
+        qrToggleBtn.classList.toggle('active', opened);
       });
 
       remoteCodeInput.addEventListener('input', () => {
@@ -1141,7 +1353,7 @@
 
       connectBtn.addEventListener('click', () => {
         if (isConnected) {
-          cleanupWebRTC(true);
+          cleanupWebRTC();
           return;
         }
         const target = remoteCodeInput.value.trim();
@@ -1161,12 +1373,10 @@
         fileInput.click();
       });
 
-      fileInput.addEventListener('change', async () => {
+      fileInput.addEventListener('change', () => {
         const files = Array.from(fileInput.files || []);
         fileInput.value = '';
-        for (const f of files) {
-          await sendFile(f);
-        }
+        enqueueFiles(files);
       });
 
       dropZone.addEventListener('dragover', (e) => {
@@ -1178,7 +1388,7 @@
         dropZone.classList.remove('dragover');
       });
 
-      dropZone.addEventListener('drop', async (e) => {
+      dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
         dropZone.classList.remove('dragover');
         if (!isConnected) {
@@ -1186,9 +1396,7 @@
           return;
         }
         const files = Array.from(e.dataTransfer.files || []);
-        for (const f of files) {
-          await sendFile(f);
-        }
+        enqueueFiles(files);
       });
 
       sendTextBtn.addEventListener('click', sendText);
@@ -1201,7 +1409,7 @@
         feedSection.hidden = true;
       });
 
-      connectBroker(0);
+      connectSignaling(0);
     })();
   </script>
 </body>
