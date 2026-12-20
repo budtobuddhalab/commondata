@@ -6,51 +6,48 @@
   <title>Budto_Мост</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Budto_Мост" />
   <meta name="theme-color" content="#f5f7fa" />
-  <link id="manifest-link" rel="manifest" href="" />
-  <link id="apple-icon-link" rel="apple-touch-icon" href="" />
+  <link id="manifest-link" rel="manifest" />
+  <link id="apple-icon" rel="apple-touch-icon" />
   <style>
     :root {
       --bg: #f4f6f9;
       --card: #ffffff;
-      --subcard: #f8f9fb;
       --text: #1c1e21;
       --muted: #8a94a6;
-      --blue: #007aff;
-      --blue-soft: #e8f2ff;
-      --border: #e6eaf0;
-      --green: #34c759;
-      --orange: #ff9500;
-      --red: #ff3b30;
+      --primary: #1a8cff;
+      --primary-soft: #85c2ff;
+      --border: #ebeff5;
+      --input-bg: #f5f7fa;
+      --success: #16a34a;
+      --warning: #f59e0b;
+      --danger: #ef4444;
     }
 
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
       -webkit-tap-highlight-color: transparent;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
     }
 
     body {
-      margin: 0;
-      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
+      min-height: 100vh;
       display: flex;
       justify-content: center;
-      min-height: 100vh;
+      padding: 16px;
     }
 
     .app {
       width: 100%;
-      max-width: 440px;
-      background: var(--card);
-      border-radius: 28px;
-      padding: 20px;
-      box-shadow: 0 12px 36px rgba(16, 24, 40, 0.06);
+      max-width: 560px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      height: fit-content;
+      gap: 14px;
     }
 
     /* Шапка */
@@ -58,501 +55,686 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
+      padding: 4px 2px;
+      position: relative;
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 8px;
+      min-width: 0;
     }
 
-    /* Кнопка логотипа с приглушенным радужным сиянием */
+    /* Кнопка логотипа с приглушенной радужной подсветкой строго сзади */
+    .brand-wrap {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+    }
+
+    .brand-wrap::before {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 19px;
+      background: linear-gradient(120deg, #ff7eb3, #ff758c, #ffce67, #6ee7b7, #60a5fa, #c084fc, #ff7eb3);
+      background-size: 300% 300%;
+      filter: blur(8px);
+      opacity: 0.34;
+      z-index: -1;
+      animation: rainbowGlow 7s ease infinite;
+      pointer-events: none;
+    }
+
+    @keyframes rainbowGlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
     .brand-btn {
       position: relative;
-      display: inline-flex;
+      z-index: 2;
+      display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
+      background: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 16px;
+      padding: 7px 14px 7px 8px;
       text-decoration: none;
       color: var(--text);
-      background: #ffffff;
-      padding: 6px 12px 6px 6px;
-      border-radius: 16px;
-      border: 1px solid rgba(0, 0, 0, 0.04);
-      z-index: 1;
-      transition: transform 0.15s ease;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
 
     .brand-btn:active {
       transform: scale(0.97);
     }
 
-    .brand-btn::before {
-      content: "";
-      position: absolute;
-      inset: -2px;
-      border-radius: 18px;
-      background: linear-gradient(90deg, #ff7eb3, #ff758c, #ffd166, #06d6a0, #4cc9f0, #b5179e, #ff7eb3);
-      background-size: 300% 300%;
-      z-index: -1;
-      filter: blur(8px);
-      opacity: 0.22;
-      animation: softRainbow 7s ease infinite;
-    }
-
-    @keyframes softRainbow {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-
-    .logo-icon {
-      width: 36px;
-      height: 36px;
+    .brand-icon {
+      width: 38px;
+      height: 38px;
       border-radius: 11px;
-      background: linear-gradient(135deg, #2b95ff 0%, #007aff 100%);
+      background: linear-gradient(145deg, #2b9aff, #0077ff);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
       flex-shrink: 0;
-      box-shadow: 0 3px 8px rgba(0, 122, 255, 0.25);
+      box-shadow: 0 4px 10px rgba(0, 119, 255, 0.25);
+    }
+
+    .brand-icon svg {
+      width: 20px;
+      height: 20px;
+      stroke: #ffffff;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .brand-text {
       display: flex;
       flex-direction: column;
+      text-align: left;
     }
 
     .brand-title {
       font-size: 16px;
       font-weight: 700;
-      letter-spacing: -0.3px;
+      letter-spacing: -0.2px;
       line-height: 1.15;
     }
 
     .brand-sub {
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--muted);
-      line-height: 1.2;
+      margin-top: 2px;
+      line-height: 1.15;
     }
 
-    /* Танцующий персонаж */
-    .mascot-wrap {
-      width: 54px;
-      height: 54px;
+    /* Танцующий робот */
+    .mascot-box {
+      width: 56px;
+      height: 60px;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
+      border-radius: 12px;
       cursor: pointer;
-      user-select: none;
-      flex-shrink: 0;
     }
 
-    .mascot-img {
-      width: 52px;
-      height: 52px;
+    .mascot-video {
+      width: 100%;
+      height: 100%;
       object-fit: contain;
-      transform-origin: bottom center;
-      animation: funnyFastDance 0.52s infinite alternate cubic-bezier(0.36, 0.07, 0.19, 0.97);
+      mix-blend-mode: multiply;
+      pointer-events: none;
     }
 
-    @keyframes funnyFastDance {
-      0% {
-        transform: scaleX(-1) translateY(0px) rotate(-7deg) scaleY(0.94);
-      }
-      35% {
-        transform: scaleX(-1) translateY(-6px) rotate(2deg) scaleY(1.04);
-      }
-      70% {
-        transform: scaleX(-1) translateY(-1px) rotate(8deg) scaleY(0.96);
-      }
-      100% {
-        transform: scaleX(-1) translateY(-7px) rotate(-4deg) scaleY(1.05);
-      }
-    }
-
-    .controls-right {
+    .header-controls {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       flex-shrink: 0;
     }
 
     .lang-btn {
-      background: var(--subcard);
+      background: #ffffff;
       border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 11px;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 6px 9px;
-      border-radius: 20px;
+      color: var(--text);
       cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      transition: background 0.15s;
+    }
+
+    .lang-btn:active {
+      background: var(--input-bg);
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: var(--subcard);
+      background: #ffffff;
       border: 1px solid var(--border);
-      padding: 6px 10px;
-      border-radius: 20px;
-      font-size: 11px;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
       cursor: pointer;
       white-space: nowrap;
     }
 
-    .dot {
+    .status-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--orange);
+      background: var(--warning);
+      transition: background 0.25s;
     }
-    .dot.ready { background: var(--blue); }
-    .dot.connected { background: var(--green); }
-    .dot.error { background: var(--red); }
 
-    /* Карточка кода */
-    .code-card {
-      background: var(--subcard);
-      border: 1px solid var(--border);
+    .status-pill.ready .status-dot {
+      background: var(--primary);
+    }
+
+    .status-pill.connected .status-dot {
+      background: var(--success);
+    }
+
+    .status-pill.error .status-dot {
+      background: var(--danger);
+    }
+
+    /* Карточки */
+    .card {
+      background: var(--card);
       border-radius: 22px;
-      padding: 16px;
-      text-align: center;
+      padding: 20px 18px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.035);
+      border: 1px solid rgba(235, 239, 245, 0.8);
     }
 
-    .code-label {
+    .card-label {
+      text-align: center;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.7px;
       color: var(--muted);
       text-transform: uppercase;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     .my-code-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
     }
 
     .my-code {
-      font-size: 30px;
+      font-size: 32px;
       font-weight: 800;
       letter-spacing: 5px;
-      color: var(--text);
       font-variant-numeric: tabular-nums;
+      color: var(--text);
+      min-width: 175px;
+      text-align: center;
     }
 
-    .circle-btn {
-      width: 34px;
-      height: 34px;
+    .icon-btn {
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       border: 1px solid var(--border);
-      background: #fff;
-      color: #4b5563;
-      display: flex;
+      background: #ffffff;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background 0.15s;
+      color: #4b5563;
+      transition: background 0.15s, transform 0.12s;
     }
-    .circle-btn:active { background: #eef2f6; }
 
-    .divider {
-      height: 1px;
-      background: var(--border);
-      margin: 0 0 14px 0;
+    .icon-btn:active {
+      transform: scale(0.93);
+      background: var(--input-bg);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .connect-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
+      margin-top: 16px;
     }
 
     .code-input {
       flex: 1;
       min-width: 0;
-      height: 44px;
+      height: 48px;
       border-radius: 14px;
-      border: 1px solid var(--border);
-      background: #fff;
+      border: 1.5px solid transparent;
+      background: var(--input-bg);
       text-align: center;
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 600;
       color: var(--text);
       outline: none;
+      transition: border-color 0.2s, background 0.2s;
     }
+
+    .code-input::placeholder {
+      color: #9ca3af;
+      font-weight: 500;
+    }
+
     .code-input:focus {
-      border-color: var(--blue);
+      background: #ffffff;
+      border-color: var(--primary);
     }
 
     .connect-btn {
-      height: 44px;
-      padding: 0 18px;
+      height: 48px;
+      padding: 0 22px;
       border-radius: 14px;
       border: none;
-      background: #7ab8ff;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 600;
+      background: var(--primary-soft);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
       cursor: pointer;
-      transition: background 0.2s;
-    }
-    .connect-btn.active {
-      background: var(--blue);
+      transition: background 0.2s, transform 0.12s;
+      white-space: nowrap;
     }
 
-    /* Зона загрузки */
-    .drop-zone {
-      border: 1.5px dashed #d5dce6;
-      border-radius: 22px;
-      padding: 24px 16px;
-      text-align: center;
-      background: #fafbfd;
-      cursor: pointer;
-      transition: all 0.2s ease;
+    .connect-btn.active {
+      background: var(--primary);
     }
+
+    .connect-btn.disconnect {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .connect-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Зона перетаскивания файлов */
+    .drop-zone {
+      border: 1.5px dashed #d5dde8;
+      border-radius: 18px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      position: relative;
+    }
+
     .drop-zone.dragover {
-      border-color: var(--blue);
-      background: var(--blue-soft);
+      border-color: var(--primary);
+      background: #f0f7ff;
+      transform: scale(0.99);
     }
 
     .drop-icon {
-      width: 42px;
-      height: 42px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
-      background: var(--blue-soft);
-      color: var(--blue);
+      background: #eef6ff;
+      color: var(--primary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
+      transition: transform 0.25s ease;
+    }
+
+    .drop-zone.sending .drop-icon {
+      animation: pulseUpload 1.1s ease-in-out infinite;
+    }
+
+    @keyframes pulseUpload {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(26, 140, 255, 0.25); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(26, 140, 255, 0); }
+    }
+
+    .drop-icon svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .drop-title {
-      font-size: 15px;
-      font-weight: 600;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
       margin-bottom: 4px;
     }
 
     .drop-sub {
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--muted);
     }
 
-    /* Текстовая отправка */
+    /* Отправка текста */
     .msg-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
+      align-items: center;
     }
 
     .msg-input {
       flex: 1;
-      height: 44px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--subcard);
-      padding: 0 14px;
-      font-size: 14px;
+      height: 48px;
+      border-radius: 15px;
+      border: 1.5px solid transparent;
+      background: #ffffff;
+      padding: 0 16px;
+      font-size: 15px;
+      color: var(--text);
       outline: none;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+      transition: border-color 0.2s;
     }
+
+    .msg-input::placeholder {
+      color: #9ca3af;
+    }
+
     .msg-input:focus {
-      background: #fff;
-      border-color: var(--blue);
+      border-color: var(--primary);
     }
 
     .send-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
       border: none;
-      background: #7ab8ff;
-      color: #fff;
-      display: flex;
+      background: var(--primary-soft);
+      color: #ffffff;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
+      transition: background 0.2s, transform 0.12s;
     }
+
     .send-btn.active {
-      background: var(--blue);
+      background: var(--primary);
+    }
+
+    .send-btn:active {
+      transform: scale(0.95);
+    }
+
+    .send-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     /* Лента передачи */
     .feed {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
-    .item {
-      background: var(--subcard);
+    .feed-item {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 13px 15px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 12px;
-      font-size: 13px;
-      transition: background 0.3s;
-    }
-    .item.done-flash {
-      background: #eafaf0;
-      border-color: #b7ebc8;
-    }
-
-    .item-top {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
-      margin-bottom: 4px;
+      transition: background 0.35s ease, border-color 0.35s ease;
     }
 
-    .item-name {
+    .feed-item.done-flash {
+      border-color: #86efac;
+      background: #f0fdf4;
+    }
+
+    .feed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .feed-name {
+      font-size: 14px;
       font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      color: var(--text);
+      word-break: break-all;
     }
 
-    .item-meta {
-      font-size: 11px;
+    .feed-meta {
+      font-size: 12px;
       color: var(--muted);
       white-space: nowrap;
     }
 
-    .progress-bar {
+    .progress-track {
       width: 100%;
       height: 6px;
-      background: #e2e8f0;
-      border-radius: 6px;
+      background: #eef2f6;
+      border-radius: 999px;
       overflow: hidden;
-      margin-top: 6px;
     }
 
-    .progress-fill {
+    .progress-bar {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #007aff, #5ac8fa, #007aff);
+      background: linear-gradient(90deg, #1a8cff, #60a5fa, #1a8cff);
       background-size: 200% 100%;
-      animation: shimmer 1.2s linear infinite;
-      transition: width 0.15s ease;
+      border-radius: 999px;
+      transition: width 0.15s linear;
+      animation: shimmerBar 1.4s linear infinite;
     }
 
-    @keyframes shimmer {
+    @keyframes shimmerBar {
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
 
-    .download-link {
-      display: inline-block;
-      margin-top: 6px;
-      color: var(--blue);
-      font-weight: 600;
-      text-decoration: none;
-      font-size: 12px;
+    .feed-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
     }
 
-    /* Модальное окно QR */
-    .modal {
+    .mini-btn {
+      border: none;
+      background: #eef6ff;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .text-bubble {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Модальное окно QR-кода */
+    .modal-backdrop {
       position: fixed;
       inset: 0;
       background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
       z-index: 100;
     }
-    .modal.open { display: flex; }
 
-    .modal-box {
-      background: #fff;
-      border-radius: 24px;
-      padding: 22px;
-      max-width: 300px;
-      width: 100%;
-      text-align: center;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    .modal-backdrop.open {
+      display: flex;
     }
 
-    .qr-canvas {
-      margin: 14px auto;
+    .modal-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 24px 20px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    #qr-canvas {
+      width: 210px;
+      height: 210px;
+      margin: 0 auto 16px;
       display: block;
       border-radius: 12px;
     }
 
-    .close-modal {
-      margin-top: 10px;
+    .modal-close {
       width: 100%;
-      height: 40px;
-      border-radius: 12px;
+      height: 44px;
+      border-radius: 13px;
       border: none;
-      background: var(--subcard);
+      background: var(--input-bg);
+      font-size: 14.5px;
       font-weight: 600;
+      color: var(--text);
       cursor: pointer;
+    }
+
+    /* Всплывающее уведомление */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(28, 30, 33, 0.92);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 420px) {
+      .brand-sub { display: none; }
+      .mascot-box { width: 48px; height: 52px; }
+      .my-code { font-size: 28px; letter-spacing: 4px; min-width: 150px; }
+      .connect-btn { padding: 0 16px; font-size: 14px; }
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <div class="header">
+    <!-- Шапка -->
+    <header class="header">
       <div class="brand-group">
-        <a id="taplink-btn" class="brand-btn" href="https://taplink.cc/" target="_blank" rel="noopener noreferrer">
-          <div class="logo-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
-              <path d="M4 14v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" />
-            </svg>
-          </div>
-          <div class="brand-text">
-            <span class="brand-title">Budto_Мост</span>
-            <span class="brand-sub" data-i18n="subtitle">Прямой шифрованный обмен</span>
-          </div>
-        </a>
-        <div class="mascot-wrap" id="mascot-wrap" title="Сменить персонажа">
-          <img
-            id="mascot-img"
-            class="mascot-img"
-            src="https://budtobuddhalab.github.io/commondata/pers1.png.png"
-            alt="Mascot"
-          />
+        <div class="brand-wrap">
+          <a id="taplink-btn" class="brand-btn" href="https://taplink.cc/" target="_blank" rel="noopener noreferrer">
+            <div class="brand-icon">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 16V4"></path>
+                <polyline points="7 9 12 4 17 9"></polyline>
+                <path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"></path>
+              </svg>
+            </div>
+            <div class="brand-text">
+              <div class="brand-title">Budto_Мост</div>
+              <div class="brand-sub" data-i18n="subtitle">Прямой шифрованный обмен</div>
+            </div>
+          </a>
+        </div>
+
+        <!-- Танцующий робот -->
+        <div class="mascot-box" id="mascot-box" title="Budto">
+          <video
+            id="mascot-video"
+            class="mascot-video"
+            src="https://budtobuddhalab.github.io/commondata/robot.mp4.mp4"
+            autoplay
+            loop
+            muted
+            playsinline
+            webkit-playsinline
+          ></video>
         </div>
       </div>
 
-      <div class="controls-right">
-        <button class="lang-btn" id="lang-btn">EN</button>
-        <div class="status-pill" id="status-pill">
-          <span class="dot" id="status-dot"></span>
-          <span id="status-text" data-i18n="connecting">Поиск сети...</span>
+      <div class="header-controls">
+        <button class="lang-btn" id="lang-btn" type="button">EN</button>
+        <div class="status-pill" id="status-pill" title="Нажмите для обновления сети">
+          <span class="status-dot"></span>
+          <span id="status-text" data-i18n="status_init">Подключение...</span>
         </div>
       </div>
-    </div>
+    </header>
 
-    <div class="code-card">
-      <div class="code-label" data-i18n="device_code">КОД ЭТОГО УСТРОЙСТВА</div>
+    <!-- Блок кода устройства -->
+    <section class="card">
+      <div class="card-label" data-i18n="device_code_label">КОД ЭТОГО УСТРОЙСТВА</div>
       <div class="my-code-row">
         <div class="my-code" id="my-code">••••••</div>
-        <button class="circle-btn" id="copy-code-btn" title="Копировать">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="9" y="9" width="11" height="11" rx="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        <button class="icon-btn" id="copy-code-btn" type="button" aria-label="Скопировать код">
+          <svg viewBox="0 0 24 24">
+            <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
         </button>
-        <button class="circle-btn" id="qr-btn" title="QR-код">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="7" />
-            <rect x="14" y="3" width="7" height="7" />
-            <rect x="3" y="14" width="7" height="7" />
-            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2" />
+        <button class="icon-btn" id="qr-btn" type="button" aria-label="QR-код">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z"></path>
           </svg>
         </button>
       </div>
-      <div class="divider"></div>
+
       <div class="connect-row">
         <input
           type="tel"
@@ -562,23 +744,29 @@
           id="peer-input"
           data-i18n-placeholder="peer_placeholder"
           placeholder="6 цифр получателя"
+          autocomplete="off"
         />
-        <button class="connect-btn" id="connect-btn" data-i18n="connect">Соединить</button>
+        <button class="connect-btn" id="connect-btn" type="button" data-i18n="connect_btn">Соединить</button>
       </div>
-    </div>
+    </section>
 
-    <div class="drop-zone" id="drop-zone">
-      <input type="file" id="file-input" multiple hidden />
-      <div class="drop-icon">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
-          <path d="M4 14v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" />
-        </svg>
+    <!-- Зона выбора и перетаскивания файлов -->
+    <section class="card">
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" multiple hidden />
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 16V4"></path>
+            <polyline points="7 9 12 4 17 9"></polyline>
+            <path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"></path>
+          </svg>
+        </div>
+        <div class="drop-title" data-i18n="drop_title">Выбрать или перетащить файлы</div>
+        <div class="drop-sub" data-i18n="drop_sub">Без ограничений • Напрямую между устройствами</div>
       </div>
-      <div class="drop-title" data-i18n="drop_title">Выбрать или перетащите файлы</div>
-      <div class="drop-sub" data-i18n="drop_sub">Без ограничений • Напрямую между устройствами</div>
-    </div>
+    </section>
 
+    <!-- Отправка текста -->
     <div class="msg-row">
       <input
         type="text"
@@ -587,102 +775,154 @@
         data-i18n-placeholder="msg_placeholder"
         placeholder="Отправить текст или ссылку..."
       />
-      <button class="send-btn" id="send-btn">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 2L11 13" />
-          <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+      <button class="send-btn" id="send-btn" type="button" aria-label="Отправить">
+        <svg viewBox="0 0 24 24">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
         </svg>
       </button>
     </div>
 
+    <!-- Лента переданных файлов и сообщений -->
     <div class="feed" id="feed"></div>
   </div>
 
-  <!-- Окно QR-кода -->
-  <div class="modal" id="qr-modal">
-    <div class="modal-box">
-      <div style="font-weight:700; font-size:16px;" data-i18n="qr_title">Наведите камеру телефона</div>
-      <div style="font-size:12px; color:#8a94a6; margin-top:4px;" data-i18n="qr_sub">Страница откроется и соединится сама</div>
-      <canvas id="qr-canvas" class="qr-canvas" width="210" height="210"></canvas>
-      <button class="close-modal" id="close-qr" data-i18n="close">Закрыть</button>
+  <!-- Модальное окно QR -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal-card">
+      <div class="modal-title" data-i18n="qr_title">Быстрое подключение</div>
+      <div class="modal-sub" data-i18n="qr_sub">Наведите камеру телефона для автосоединения</div>
+      <canvas id="qr-canvas" width="210" height="210"></canvas>
+      <button class="modal-close" id="qr-close" type="button" data-i18n="close_btn">Закрыть</button>
     </div>
   </div>
 
+  <div class="toast" id="toast"></div>
+
   <script>
-    // Вставьте сюда вашу точную ссылку на Taplink:
+    // Ссылка на ваш Taplink (замените на свой точный адрес)
     const TAPLINK_URL = "https://taplink.cc/";
     document.getElementById("taplink-btn").href = TAPLINK_URL;
 
-    // Список ваших персонажей в репозитории
-    const MASCOTS = [
-      "https://budtobuddhalab.github.io/commondata/pers1.png.png",
-      "https://budtobuddhalab.github.io/commondata/pers2.png.png",
-      "https://budtobuddhalab.github.io/commondata/pers3.png.png"
-    ];
-    let mascotIndex = 0;
-    const mascotImg = document.getElementById("mascot-img");
-    document.getElementById("mascot-wrap").addEventListener("click", () => {
-      mascotIndex = (mascotIndex + 1) % MASCOTS.length;
-      mascotImg.src = MASCOTS[mascotIndex];
-    });
+    // 1. Автогенерация иконки и манифеста PWA (для установки на экран телефона/ПК)
+    (function setupPWA() {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, "#2b9aff");
+        grad.addColorStop(1, "#0077ff");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 512, 512, 112);
+        ctx.fill();
 
-    // Переводы RU / EN
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 34;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(256, 330);
+        ctx.lineTo(256, 150);
+        ctx.moveTo(186, 215);
+        ctx.lineTo(256, 145);
+        ctx.lineTo(326, 215);
+        ctx.moveTo(150, 330);
+        ctx.lineTo(150, 365);
+        ctx.lineTo(362, 365);
+        ctx.lineTo(362, 330);
+        ctx.stroke();
+
+        const iconUrl = c.toDataURL("image/png");
+        document.getElementById("apple-icon").href = iconUrl;
+
+        const manifest = {
+          name: "Budto_Мост",
+          short_name: "Budto_Мост",
+          start_url: location.href,
+          display: "standalone",
+          background_color: "#f4f6f9",
+          theme_color: "#f4f6f9",
+          icons: [{ src: iconUrl, sizes: "512x512", type: "image/png" }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        document.getElementById("manifest-link").href = URL.createObjectURL(blob);
+      } catch (e) {}
+    })();
+
+    // 2. Переводы RU / EN
     const I18N = {
       ru: {
         subtitle: "Прямой шифрованный обмен",
-        connecting: "Поиск сети...",
-        ready: "Готов к связи",
-        linked: "Соединено",
-        net_err: "Повтор сети...",
-        device_code: "КОД ЭТОГО УСТРОЙСТВА",
+        status_init: "Подключение...",
+        status_ready: "Готов к связи",
+        status_connecting: "Соединение...",
+        status_connected: "Соединено",
+        status_error: "Повтор сети...",
+        device_code_label: "КОД ЭТОГО УСТРОЙСТВА",
         peer_placeholder: "6 цифр получателя",
-        connect: "Соединить",
-        drop_title: "Выбрать или перетащите файлы",
+        connect_btn: "Соединить",
+        disconnect_btn: "Отключить",
+        drop_title: "Выбрать или перетащить файлы",
         drop_sub: "Без ограничений • Напрямую между устройствами",
         msg_placeholder: "Отправить текст или ссылку...",
-        qr_title: "Наведите камеру телефона",
-        qr_sub: "Страница откроется и соединится сама",
-        close: "Закрыть",
-        copied: "Скопировано!",
-        download: "Скачать файл",
-        not_connected: "Сначала соедините устройства по 6-значному коду"
+        qr_title: "Быстрое подключение",
+        qr_sub: "Наведите камеру телефона для автосоединения",
+        close_btn: "Закрыть",
+        copied: "Скопировано",
+        need_connect: "Сначала соедините устройства по 6 цифрам",
+        bad_code: "Введите 6 цифр второго устройства",
+        download: "Скачать",
+        copy: "Копировать",
+        sent: "Отправлено",
+        received: "Получено"
       },
       en: {
         subtitle: "Direct encrypted transfer",
-        connecting: "Connecting...",
-        ready: "Ready",
-        linked: "Connected",
-        net_err: "Retrying...",
-        device_code: "THIS DEVICE CODE",
-        peer_placeholder: "6-digit receiver code",
-        connect: "Connect",
+        status_init: "Connecting...",
+        status_ready: "Ready",
+        status_connecting: "Pairing...",
+        status_connected: "Connected",
+        status_error: "Retrying...",
+        device_code_label: "THIS DEVICE CODE",
+        peer_placeholder: "6-digit target code",
+        connect_btn: "Connect",
+        disconnect_btn: "Disconnect",
         drop_title: "Select or drop files here",
         drop_sub: "No limits • Direct device-to-device",
         msg_placeholder: "Send text or link...",
-        qr_title: "Scan with phone camera",
-        qr_sub: "Opens and connects automatically",
-        close: "Close",
-        copied: "Copied!",
-        download: "Download file",
-        not_connected: "Connect devices with the 6-digit code first"
+        qr_title: "Quick Connect",
+        qr_sub: "Scan with your phone camera to auto-pair",
+        close_btn: "Close",
+        copied: "Copied",
+        need_connect: "Pair devices with 6-digit code first",
+        bad_code: "Enter 6-digit receiver code",
+        download: "Save",
+        copy: "Copy",
+        sent: "Sent",
+        received: "Received"
       }
     };
 
     let currentLang = "ru";
-    let currentStatusKey = "connecting";
+    let currentStatusKey = "status_init";
+
+    function t(key) {
+      return I18N[currentLang][key] || key;
+    }
 
     function applyLang() {
-      const dict = I18N[currentLang];
       document.querySelectorAll("[data-i18n]").forEach(el => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key]) el.textContent = dict[key];
+        el.textContent = t(el.getAttribute("data-i18n"));
       });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-        const key = el.getAttribute("data-i18n-placeholder");
-        if (dict[key]) el.placeholder = dict[key];
+        el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
       });
-      document.getElementById("status-text").textContent = dict[currentStatusKey];
       document.getElementById("lang-btn").textContent = currentLang === "ru" ? "EN" : "RU";
+      document.getElementById("status-text").textContent = t(currentStatusKey);
+      updateConnectBtnState();
     }
 
     document.getElementById("lang-btn").addEventListener("click", () => {
@@ -690,118 +930,216 @@
       applyLang();
     });
 
-    function setStatus(key, stateClass) {
-      currentStatusKey = key;
-      const dot = document.getElementById("status-dot");
-      dot.className = "dot " + (stateClass || "");
-      document.getElementById("status-text").textContent = I18N[currentLang][key];
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove("show"), 2000);
     }
 
-    // Генерация иконки PWA на лету
-    (function setupPWA() {
-      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="32" fill="#007aff"/><path d="M64 84V34M64 34L44 54M64 34l20 20M32 76v14a14 14 0 0 0 14 14h36a14 14 0 0 0 14-14V76" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
-      const iconUrl = "data:image/svg+xml;base64," + btoa(svgIcon);
-      document.getElementById("apple-icon-link").href = iconUrl;
-      const manifest = {
-        name: "Budto_Мост",
-        short_name: "Budto_Мост",
-        start_url: location.href,
-        display: "standalone",
-        background_color: "#f4f6f9",
-        theme_color: "#007aff",
-        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
-      };
-      const blob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
-      document.getElementById("manifest-link").href = URL.createObjectURL(blob);
-    })();
+    // Принудительный запуск видео робота на мобильных
+    const mascotVideo = document.getElementById("mascot-video");
+    document.getElementById("mascot-box").addEventListener("click", () => {
+      mascotVideo.play().catch(() => {});
+      window.open(TAPLINK_URL, "_blank", "noopener");
+    });
 
-    // Встроенный компактный MQTT поверх WebSocket (порт 443)
+    // 3. Компактный встроенный MQTT over WebSocket (порт 443) + WebRTC P2P
     const BROKERS = [
       "wss://broker.emqx.io:8084/mqtt",
       "wss://broker.hivemq.com:8884/mqtt"
     ];
+    const TOPIC_PREFIX = "budto_most_v3_secure/";
+    const myCode = String(Math.floor(100000 + Math.random() * 900000));
+
     let brokerIdx = 0;
     let ws = null;
-    let myCode = String(Math.floor(100000 + Math.random() * 900000));
-    const TOPIC_PREFIX = "budto_bridge_v3_secure_";
+    let mqttConnected = false;
+    let pingTimer = null;
+    let reconnectTimer = null;
 
-    function encodeStr(str) {
-      const bytes = new TextEncoder().encode(str);
-      return [bytes.length >> 8, bytes.length & 0xff, ...bytes];
+    let pc = null;
+    let dc = null;
+    let remoteCode = null;
+    let isConnected = false;
+
+    const statusPill = document.getElementById("status-pill");
+    const statusText = document.getElementById("status-text");
+    const myCodeEl = document.getElementById("my-code");
+    const peerInput = document.getElementById("peer-input");
+    const connectBtn = document.getElementById("connect-btn");
+
+    function setStatus(stateClass, key) {
+      currentStatusKey = key;
+      statusPill.className = "status-pill " + stateClass;
+      statusText.textContent = t(key);
     }
 
-    function sendMqttConnect(socket, clientId) {
-      const payload = [
-        ...encodeStr("MQTT"), 4, 2, 0, 60,
-        ...encodeStr(clientId)
-      ];
-      socket.send(new Uint8Array([0x10, ...encodeRemainingLength(payload.length), ...payload]));
+    function updateConnectBtnState() {
+      if (isConnected) {
+        connectBtn.textContent = t("disconnect_btn");
+        connectBtn.className = "connect-btn disconnect";
+      } else {
+        connectBtn.textContent = t("connect_btn");
+        connectBtn.className = peerInput.value.trim().length === 6 ? "connect-btn active" : "connect-btn";
+      }
     }
 
-    function sendMqttSubscribe(socket, topic) {
-      const payload = [0, 1, ...encodeStr(topic), 0];
-      socket.send(new Uint8Array([0x82, ...encodeRemainingLength(payload.length), ...payload]));
-    }
+    peerInput.addEventListener("input", () => {
+      peerInput.value = peerInput.value.replace(/\D/g, "").slice(0, 6);
+      updateConnectBtnState();
+    });
 
-    function sendMqttPublish(socket, topic, message) {
-      if (!socket || socket.readyState !== 1) return;
-      const tBytes = encodeStr(topic);
-      const mBytes = new TextEncoder().encode(message);
-      const payload = [...tBytes, ...mBytes];
-      socket.send(new Uint8Array([0x30, ...encodeRemainingLength(payload.length), ...payload]));
-    }
-
+    // Кодирование минимального MQTT 3.1.1 поверх WebSocket
     function encodeRemainingLength(len) {
-      const out = [];
+      const bytes = [];
       do {
         let digit = len % 128;
         len = Math.floor(len / 128);
         if (len > 0) digit |= 0x80;
-        out.push(digit);
+        bytes.push(digit);
       } while (len > 0);
-      return out;
+      return bytes;
     }
 
-    function parseMqttPackets(buf, onPublish) {
-      let i = 0;
-      while (i < buf.length) {
-        const type = buf[i] >> 4;
-        let mult = 1, len = 0, pos = i + 1, digit;
-        do {
-          if (pos >= buf.length) return;
-          digit = buf[pos++];
-          len += (digit & 127) * mult;
-          mult *= 128;
-        } while ((digit & 128) !== 0);
-        if (pos + len > buf.length) return;
-        if (type === 2) {
-          sendMqttSubscribe(ws, TOPIC_PREFIX + myCode);
-          document.getElementById("my-code").textContent = myCode;
-          if (!dataChannel || dataChannel.readyState !== "open") {
-            setStatus("ready", "ready");
-          }
-          const urlParams = new URLSearchParams(location.search);
-          const target = urlParams.get("to");
-          if (target && /^\d{6}$/.test(target) && target !== myCode && !autoDialed) {
-            autoDialed = true;
-            document.getElementById("peer-input").value = target;
-            startCall(target);
-          }
-        } else if (type === 3) {
-          const tLen = (buf[pos] << 8) | buf[pos + 1];
-          const msgBytes = buf.slice(pos + 2 + tLen, pos + len);
-          onPublish(new TextDecoder().decode(msgBytes));
-        }
-        i = pos + len;
+    function strBytes(str) {
+      const enc = new TextEncoder().encode(str);
+      return [enc.length >> 8, enc.length & 0xff, ...enc];
+    }
+
+    function mqttConnectPacket(clientId) {
+      const varHeader = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x1e];
+      const payload = strBytes(clientId);
+      const rem = encodeRemainingLength(varHeader.length + payload.length);
+      return new Uint8Array([0x10, ...rem, ...varHeader, ...payload]);
+    }
+
+    function mqttSubscribePacket(topic) {
+      const varHeader = [0x00, 0x01];
+      const payload = [...strBytes(topic), 0x00];
+      const rem = encodeRemainingLength(varHeader.length + payload.length);
+      return new Uint8Array([0x82, ...rem, ...varHeader, ...payload]);
+    }
+
+    function mqttPublishPacket(topic, message) {
+      const tBytes = strBytes(topic);
+      const mBytes = new TextEncoder().encode(message);
+      const rem = encodeRemainingLength(tBytes.length + mBytes.length);
+      return new Uint8Array([0x30, ...rem, ...tBytes, ...mBytes]);
+    }
+
+    function connectBroker() {
+      clearTimeout(reconnectTimer);
+      clearInterval(pingTimer);
+      if (ws) {
+        try { ws.close(); } catch (e) {}
       }
+
+      const url = BROKERS[brokerIdx % BROKERS.length];
+      setStatus("", "status_init");
+
+      let opened = false;
+      const failTimeout = setTimeout(() => {
+        if (!opened) {
+          brokerIdx++;
+          connectBroker();
+        }
+      }, 3500);
+
+      try {
+        ws = new WebSocket(url, "mqtt");
+        ws.binaryType = "arraybuffer";
+      } catch (e) {
+        clearTimeout(failTimeout);
+        brokerIdx++;
+        reconnectTimer = setTimeout(connectBroker, 1500);
+        return;
+      }
+
+      ws.onopen = () => {
+        opened = true;
+        clearTimeout(failTimeout);
+        const cid = "bm_" + myCode + "_" + Math.random().toString(36).slice(2, 7);
+        ws.send(mqttConnectPacket(cid));
+      };
+
+      ws.onmessage = (ev) => {
+        const buf = new Uint8Array(ev.data);
+        const packetType = buf[0] >> 4;
+
+        if (packetType === 2) {
+          // CONNACK
+          mqttConnected = true;
+          ws.send(mqttSubscribePacket(TOPIC_PREFIX + myCode));
+          myCodeEl.textContent = myCode;
+          if (!isConnected) setStatus("ready", "status_ready");
+
+          pingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(new Uint8Array([0xc0, 0x00]));
+            }
+          }, 20000);
+
+          // Проверка автоподключения из QR-кода (?to=XXXXXX)
+          const params = new URLSearchParams(location.search);
+          const autoTarget = params.get("to");
+          if (autoTarget && /^\d{6}$/.test(autoTarget) && autoTarget !== myCode && !isConnected) {
+            peerInput.value = autoTarget;
+            updateConnectBtnState();
+            history.replaceState(null, "", location.pathname);
+            setTimeout(() => initiateCall(autoTarget), 300);
+          }
+        } else if (packetType === 3) {
+          // PUBLISH
+          let idx = 1;
+          let mult = 1;
+          let remLen = 0;
+          let byte;
+          do {
+            byte = buf[idx++];
+            remLen += (byte & 127) * mult;
+            mult *= 128;
+          } while ((byte & 128) !== 0);
+
+          const topicLen = (buf[idx] << 8) | buf[idx + 1];
+          idx += 2 + topicLen;
+          const payloadBytes = buf.slice(idx);
+          const rawStr = new TextDecoder().decode(payloadBytes);
+          handleSignalMessage(rawStr);
+        }
+      };
+
+      ws.onerror = () => {
+        clearTimeout(failTimeout);
+      };
+
+      ws.onclose = () => {
+        clearTimeout(failTimeout);
+        clearInterval(pingTimer);
+        mqttConnected = false;
+        if (!isConnected) {
+          setStatus("error", "status_error");
+        }
+        brokerIdx++;
+        reconnectTimer = setTimeout(connectBroker, 2000);
+      };
     }
 
-    // WebRTC P2P канал
-    let pc = null;
-    let dataChannel = null;
-    let remoteCode = null;
-    let autoDialed = false;
+    statusPill.addEventListener("click", () => {
+      if (!isConnected) {
+        brokerIdx++;
+        connectBroker();
+      }
+    });
 
+    function sendSignal(targetCode, obj) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      obj.from = myCode;
+      ws.send(mqttPublishPacket(TOPIC_PREFIX + targetCode, JSON.stringify(obj)));
+    }
+
+    // 4. WebRTC P2P соединение и очередь файлов
     const RTC_CONFIG = {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
@@ -809,369 +1147,524 @@
       ]
     };
 
+    function cleanupPeer() {
+      isConnected = false;
+      remoteCode = null;
+      if (dc) { try { dc.close(); } catch (e) {} dc = null; }
+      if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+      setStatus(mqttConnected ? "ready" : "error", mqttConnected ? "status_ready" : "status_error");
+      updateConnectBtnState();
+    }
+
+    function setupDataChannel(channel) {
+      dc = channel;
+      dc.binaryType = "arraybuffer";
+
+      dc.onopen = () => {
+        isConnected = true;
+        setStatus("connected", "status_connected");
+        updateConnectBtnState();
+      };
+
+      dc.onclose = () => {
+        cleanupPeer();
+      };
+
+      dc.onmessage = (ev) => {
+        handleDataMessage(ev.data);
+      };
+    }
+
     function createPeerConnection(target) {
+      if (pc) { try { pc.close(); } catch (e) {} }
       remoteCode = target;
-      if (pc) pc.close();
       pc = new RTCPeerConnection(RTC_CONFIG);
 
-      pc.onicecandidate = e => {
-        if (e.candidate) {
-          sendMqttPublish(ws, TOPIC_PREFIX + remoteCode, JSON.stringify({
-            from: myCode,
-            type: "ice",
-            candidate: e.candidate
-          }));
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          sendSignal(target, { type: "ice", candidate: ev.candidate });
         }
       };
 
-      pc.ondatachannel = e => {
-        setupDataChannel(e.channel);
+      pc.onconnectionstatechange = () => {
+        if (pc && (pc.connectionState === "disconnected" || pc.connectionState === "failed" || pc.connectionState === "closed")) {
+          cleanupPeer();
+        }
+      };
+
+      pc.ondatachannel = (ev) => {
+        setupDataChannel(ev.channel);
       };
     }
 
-    function setupDataChannel(dc) {
-      dataChannel = dc;
-      dataChannel.binaryType = "arraybuffer";
-      dataChannel.onopen = () => {
-        setStatus("linked", "connected");
-      };
-      dataChannel.onclose = () => {
-        setStatus("ready", "ready");
-      };
-      dataChannel.onmessage = e => handleIncomingData(e.data);
-    }
-
-    async function startCall(target) {
+    async function initiateCall(target) {
+      if (target === myCode || !/^\d{6}$/.test(target)) {
+        showToast(t("bad_code"));
+        return;
+      }
+      setStatus("", "status_connecting");
       createPeerConnection(target);
-      const dc = pc.createDataChannel("budto");
-      setupDataChannel(dc);
+      const channel = pc.createDataChannel("budto-bridge", { ordered: true });
+      setupDataChannel(channel);
+
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      sendMqttPublish(ws, TOPIC_PREFIX + target, JSON.stringify({
-        from: myCode,
-        type: "offer",
-        sdp: offer
-      }));
+      sendSignal(target, { type: "offer", sdp: offer });
     }
 
-    async function handleSignal(raw) {
+    async function handleSignalMessage(raw) {
       let msg;
-      try { msg = JSON.parse(raw); } catch { return; }
+      try { msg = JSON.parse(raw); } catch (e) { return; }
       if (!msg || !msg.from) return;
 
       if (msg.type === "offer") {
+        if (isConnected) return;
+        peerInput.value = msg.from;
+        setStatus("", "status_connecting");
         createPeerConnection(msg.from);
         await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        sendMqttPublish(ws, TOPIC_PREFIX + msg.from, JSON.stringify({
-          from: myCode,
-          type: "answer",
-          sdp: answer
-        }));
-      } else if (msg.type === "answer" && pc) {
+        sendSignal(msg.from, { type: "answer", sdp: answer });
+      } else if (msg.type === "answer" && pc && remoteCode === msg.from) {
         await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-      } else if (msg.type === "ice" && pc && msg.candidate) {
-        try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch {}
+      } else if (msg.type === "ice" && pc && remoteCode === msg.from) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+        } catch (e) {}
       }
     }
 
-    function connectBroker() {
-      setStatus("connecting", "");
-      if (ws) { try { ws.close(); } catch {} }
-      const url = BROKERS[brokerIdx % BROKERS.length];
-      ws = new WebSocket(url, "mqtt");
-      ws.binaryType = "arraybuffer";
-
-      const timeout = setTimeout(() => {
-        if (!ws || ws.readyState !== 1) {
-          brokerIdx++;
-          connectBroker();
-        }
-      }, 3500);
-
-      ws.onopen = () => {
-        clearTimeout(timeout);
-        sendMqttConnect(ws, "budto_" + myCode + "_" + Math.floor(Math.random() * 9999));
-      };
-
-      ws.onmessage = e => {
-        parseMqttPackets(new Uint8Array(e.data), handleSignal);
-      };
-
-      ws.onerror = () => {
-        clearTimeout(timeout);
-        setStatus("net_err", "error");
-      };
-
-      ws.onclose = () => {
-        clearTimeout(timeout);
-        if (!dataChannel || dataChannel.readyState !== "open") {
-          setTimeout(() => {
-            brokerIdx++;
-            connectBroker();
-          }, 2000);
-        }
-      };
-    }
-
-    document.getElementById("status-pill").addEventListener("click", () => {
-      brokerIdx++;
-      connectBroker();
-    });
-
-    // Передача файлов (очередь и прогресс со скоростью)
-    const sendQueue = [];
-    let isSending = false;
-    const CHUNK_SIZE = 16384;
-
-    function formatBytes(b) {
-      if (b < 1024) return b + " Б";
-      if (b < 1048576) return (b / 1024).toFixed(1) + " КБ";
-      return (b / 1048576).toFixed(1) + " МБ";
-    }
-
-    function addFeedItem(title, meta) {
-      const div = document.createElement("div");
-      div.className = "item";
-      div.innerHTML = `
-        <div class="item-top">
-          <div class="item-name">${title}</div>
-          <div class="item-meta">${meta}</div>
-        </div>
-        <div class="progress-bar"><div class="progress-fill"></div></div>
-      `;
-      document.getElementById("feed").prepend(div);
-      return {
-        el: div,
-        metaEl: div.querySelector(".item-meta"),
-        fillEl: div.querySelector(".progress-fill")
-      };
-    }
-
-    function enqueueFiles(files) {
-      if (!dataChannel || dataChannel.readyState !== "open") {
-        alert(I18N[currentLang].not_connected);
+    connectBtn.addEventListener("click", () => {
+      if (isConnected) {
+        cleanupPeer();
         return;
       }
-      for (const f of files) sendQueue.push(f);
+      const target = peerInput.value.trim();
+      if (target.length !== 6) {
+        showToast(t("bad_code"));
+        return;
+      }
+      initiateCall(target);
+    });
+
+    // 5. Передача файлов с очередью, скоростью и анимацией
+    const feedEl = document.getElementById("feed");
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const msgInput = document.getElementById("msg-input");
+    const sendBtn = document.getElementById("send-btn");
+
+    const sendQueue = [];
+    let isSendingFile = false;
+    const incomingFiles = {};
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
+      return (bytes / 1073741824).toFixed(2) + " GB";
+    }
+
+    function createFeedCard(title, metaText, withProgress) {
+      const item = document.createElement("div");
+      item.className = "feed-item";
+
+      const top = document.createElement("div");
+      top.className = "feed-top";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "feed-name";
+      nameEl.textContent = title;
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "feed-meta";
+      metaEl.textContent = metaText;
+
+      top.append(nameEl, metaEl);
+      item.appendChild(top);
+
+      let barEl = null;
+      if (withProgress) {
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        barEl = document.createElement("div");
+        barEl.className = "progress-bar";
+        track.appendChild(barEl);
+        item.appendChild(track);
+      }
+
+      feedEl.prepend(item);
+      return { item, metaEl, barEl };
+    }
+
+    function enqueueFiles(fileList) {
+      if (!isConnected || !dc || dc.readyState !== "open") {
+        showToast(t("need_connect"));
+        return;
+      }
+      Array.from(fileList).forEach(file => sendQueue.push(file));
       processSendQueue();
     }
 
     async function processSendQueue() {
-      if (isSending || sendQueue.length === 0) return;
-      isSending = true;
+      if (isSendingFile || sendQueue.length === 0) return;
+      if (!dc || dc.readyState !== "open") {
+        sendQueue.length = 0;
+        return;
+      }
+
+      isSendingFile = true;
+      dropZone.classList.add("sending");
+
       const file = sendQueue.shift();
       const fileId = Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-      const card = addFeedItem("↑ " + file.name, "0%");
+      const chunkSize = 65536; // 64 KB
+      const totalSize = file.size;
 
-      dataChannel.send(JSON.stringify({
-        kind: "file-meta",
+      const ui = createFeedCard(file.name, "0% • " + formatSize(totalSize), true);
+      dc.send(JSON.stringify({
+        kind: "file-start",
         id: fileId,
         name: file.name,
-        size: file.size,
-        type: file.type
+        size: totalSize,
+        mime: file.type || "application/octet-stream"
       }));
 
       let offset = 0;
       const startTime = performance.now();
 
-      while (offset < file.size) {
-        if (dataChannel.bufferedAmount > 1048576) {
-          await new Promise(r => setTimeout(r, 20));
+      while (offset < totalSize) {
+        if (!dc || dc.readyState !== "open") break;
+
+        if (dc.bufferedAmount > 2 * 1024 * 1024) {
+          await new Promise(r => setTimeout(r, 25));
           continue;
         }
-        const slice = file.slice(offset, offset + CHUNK_SIZE);
+
+        const slice = file.slice(offset, offset + chunkSize);
         const buf = await slice.arrayBuffer();
-        dataChannel.send(buf);
+        dc.send(buf);
         offset += buf.byteLength;
 
-        const pct = Math.min(100, Math.round((offset / file.size) * 100));
-        const elapsed = Math.max(0.1, (performance.now() - startTime) / 1000);
-        const speed = (offset / 1048576 / elapsed).toFixed(1);
-        card.fillEl.style.width = pct + "%";
-        card.metaEl.textContent = `${pct}% • ${speed} МБ/с`;
+        const pct = Math.min(100, Math.round((offset / totalSize) * 100));
+        const elapsedSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+        const speedMB = ((offset / 1048576) / elapsedSec).toFixed(1);
+
+        ui.barEl.style.width = pct + "%";
+        ui.metaEl.textContent = `${pct}% • ${speedMB} MB/s`;
       }
 
-      dataChannel.send(JSON.stringify({ kind: "file-end", id: fileId }));
-      card.el.classList.add("done-flash");
-      card.metaEl.textContent = "✓ " + formatBytes(file.size);
-      isSending = false;
-      processSendQueue();
+      if (dc && dc.readyState === "open") {
+        dc.send(JSON.stringify({ kind: "file-end", id: fileId }));
+        ui.barEl.style.width = "100%";
+        ui.barEl.style.animation = "none";
+        ui.metaEl.textContent = `${t("sent")} • ${formatSize(totalSize)}`;
+        ui.item.classList.add("done-flash");
+        setTimeout(() => ui.item.classList.remove("done-flash"), 900);
+      }
+
+      isSendingFile = false;
+      if (sendQueue.length === 0) {
+        dropZone.classList.remove("sending");
+      } else {
+        processSendQueue();
+      }
     }
 
-    // Приём файлов и текста
-    const incomingFiles = {};
     let activeIncomingId = null;
 
-    function handleIncomingData(data) {
+    function handleDataMessage(data) {
       if (typeof data === "string") {
-        const msg = JSON.parse(data);
+        let msg;
+        try { msg = JSON.parse(data); } catch (e) { return; }
+
         if (msg.kind === "text") {
-          const div = document.createElement("div");
-          div.className = "item done-flash";
-          const isLink = /^https?:\/\//i.test(msg.text.trim());
-          div.innerHTML = isLink
-            ? `<a href="${msg.text.trim()}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);word-break:break-all;">${msg.text}</a>`
-            : `<div style="word-break:break-word;">${msg.text}</div>`;
-          document.getElementById("feed").prepend(div);
-        } else if (msg.kind === "file-meta") {
+          const ui = createFeedCard(t("received"), "", false);
+          const bubble = document.createElement("div");
+          bubble.className = "text-bubble";
+          bubble.textContent = msg.text;
+
+          const actions = document.createElement("div");
+          actions.className = "feed-actions";
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "mini-btn";
+          copyBtn.textContent = t("copy");
+          copyBtn.onclick = () => {
+            navigator.clipboard?.writeText(msg.text);
+            showToast(t("copied"));
+          };
+          actions.appendChild(copyBtn);
+          ui.item.append(bubble, actions);
+        } else if (msg.kind === "file-start") {
           activeIncomingId = msg.id;
+          const ui = createFeedCard(msg.name, "0% • " + formatSize(msg.size), true);
           incomingFiles[msg.id] = {
-            meta: msg,
+            name: msg.name,
+            size: msg.size,
+            mime: msg.mime,
             chunks: [],
             received: 0,
-            card: addFeedItem("↓ " + msg.name, "0%")
+            startTime: performance.now(),
+            ui
           };
-        } else if (msg.kind === "file-end" && incomingFiles[msg.id]) {
-          const item = incomingFiles[msg.id];
-          const blob = new Blob(item.chunks, { type: item.meta.type || "application/octet-stream" });
+        } else if (msg.kind === "file-end") {
+          const f = incomingFiles[msg.id];
+          if (!f) return;
+          const blob = new Blob(f.chunks, { type: f.mime });
           const url = URL.createObjectURL(blob);
-          item.card.fillEl.style.width = "100%";
-          item.card.el.classList.add("done-flash");
-          item.card.metaEl.textContent = "✓ " + formatBytes(item.meta.size);
-          const link = document.createElement("a");
-          link.className = "download-link";
-          link.href = url;
-          link.download = item.meta.name;
-          link.textContent = I18N[currentLang].download;
-          item.card.el.appendChild(link);
-          link.click();
+
+          f.ui.barEl.style.width = "100%";
+          f.ui.barEl.style.animation = "none";
+          f.ui.metaEl.textContent = `${t("received")} • ${formatSize(f.size)}`;
+          f.ui.item.classList.add("done-flash");
+          setTimeout(() => f.ui.item.classList.remove("done-flash"), 900);
+
+          const actions = document.createElement("div");
+          actions.className = "feed-actions";
+          const dlLink = document.createElement("a");
+          dlLink.className = "mini-btn";
+          dlLink.href = url;
+          dlLink.download = f.name;
+          dlLink.textContent = t("download");
+          actions.appendChild(dlLink);
+          f.ui.item.appendChild(actions);
+
+          // Автоскачивание
+          dlLink.click();
           delete incomingFiles[msg.id];
+          if (activeIncomingId === msg.id) activeIncomingId = null;
         }
-      } else if (activeIncomingId && incomingFiles[activeIncomingId]) {
-        const item = incomingFiles[activeIncomingId];
-        item.chunks.push(data);
-        item.received += data.byteLength;
-        const pct = Math.min(100, Math.round((item.received / item.meta.size) * 100));
-        item.card.fillEl.style.width = pct + "%";
-        item.card.metaEl.textContent = pct + "%";
+      } else if (data instanceof ArrayBuffer && activeIncomingId && incomingFiles[activeIncomingId]) {
+        const f = incomingFiles[activeIncomingId];
+        f.chunks.push(data);
+        f.received += data.byteLength;
+        const pct = Math.min(100, Math.round((f.received / f.size) * 100));
+        const elapsedSec = Math.max(0.1, (performance.now() - f.startTime) / 1000);
+        const speedMB = ((f.received / 1048576) / elapsedSec).toFixed(1);
+        f.ui.barEl.style.width = pct + "%";
+        f.ui.metaEl.textContent = `${pct}% • ${speedMB} MB/s`;
       }
     }
 
-    // События интерфейса
-    const peerInput = document.getElementById("peer-input");
-    const connectBtn = document.getElementById("connect-btn");
-    peerInput.addEventListener("input", () => {
-      peerInput.value = peerInput.value.replace(/\D/g, "").slice(0, 6);
-      connectBtn.classList.toggle("active", peerInput.value.length === 6);
-    });
-    connectBtn.addEventListener("click", () => {
-      if (peerInput.value.length === 6) startCall(peerInput.value);
-    });
-
-    document.getElementById("copy-code-btn").addEventListener("click", () => {
-      const ta = document.createElement("textarea");
-      ta.value = myCode;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      const codeEl = document.getElementById("my-code");
-      const old = codeEl.textContent;
-      codeEl.style.fontSize = "18px";
-      codeEl.textContent = I18N[currentLang].copied;
-      setTimeout(() => {
-        codeEl.style.fontSize = "30px";
-        codeEl.textContent = old;
-      }, 1000);
-    });
-
-    const dropZone = document.getElementById("drop-zone");
-    const fileInput = document.getElementById("file-input");
+    // События выбора файлов и текста
     dropZone.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", () => {
       if (fileInput.files.length) enqueueFiles(fileInput.files);
       fileInput.value = "";
     });
-    dropZone.addEventListener("dragover", e => {
+
+    dropZone.addEventListener("dragover", (e) => {
       e.preventDefault();
       dropZone.classList.add("dragover");
     });
     dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-    dropZone.addEventListener("drop", e => {
+    dropZone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropZone.classList.remove("dragover");
       if (e.dataTransfer.files.length) enqueueFiles(e.dataTransfer.files);
     });
 
-    const msgInput = document.getElementById("msg-input");
-    const sendBtn = document.getElementById("send-btn");
     msgInput.addEventListener("input", () => {
       sendBtn.classList.toggle("active", msgInput.value.trim().length > 0);
     });
-    function sendText() {
-      const val = msgInput.value.trim();
-      if (!val) return;
-      if (!dataChannel || dataChannel.readyState !== "open") {
-        alert(I18N[currentLang].not_connected);
+
+    function sendTextMessage() {
+      const txt = msgInput.value.trim();
+      if (!txt) return;
+      if (!isConnected || !dc || dc.readyState !== "open") {
+        showToast(t("need_connect"));
         return;
       }
-      dataChannel.send(JSON.stringify({ kind: "text", text: val }));
-      const div = document.createElement("div");
-      div.className = "item done-flash";
-      div.textContent = "↑ " + val;
-      document.getElementById("feed").prepend(div);
+      dc.send(JSON.stringify({ kind: "text", text: txt }));
+      const ui = createFeedCard(t("sent"), "", false);
+      const bubble = document.createElement("div");
+      bubble.className = "text-bubble";
+      bubble.textContent = txt;
+      ui.item.appendChild(bubble);
+
       msgInput.value = "";
       sendBtn.classList.remove("active");
     }
-    sendBtn.addEventListener("click", sendText);
-    msgInput.addEventListener("keydown", e => { if (e.key === "Enter") sendText(); });
 
-    // Автономный генератор QR-кода (Version 3-L / матричный отрисовщик)
-    function drawSimpleQR(canvas, text) {
-      const ctx = canvas.getContext("2d");
-      const size = 29;
-      const cell = Math.floor(canvas.width / (size + 4));
-      const offset = Math.floor((canvas.width - size * cell) / 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    sendBtn.addEventListener("click", sendTextMessage);
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendTextMessage();
+    });
 
-      const grid = Array.from({ length: size }, () => Array(size).fill(0));
-      function finder(r, c) {
-        for (let i = -1; i <= 7; i++) {
-          for (let j = -1; j <= 7; j++) {
-            if (r + i < 0 || r + i >= size || c + j < 0 || c + j >= size) continue;
-            const on = (i >= 0 && i <= 6 && (j === 0 || j === 6)) ||
-                       (j >= 0 && j <= 6 && (i === 0 || i === 6)) ||
-                       (i >= 2 && i <= 4 && j >= 2 && j <= 4);
-            grid[r + i][c + j] = on ? 1 : -1;
-          }
+    // Копирование кода
+    document.getElementById("copy-code-btn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(myCode);
+      showToast(t("copied") + ": " + myCode);
+    });
+
+    // 6. Автономный генератор QR-кода (Version 3-L / 4-L без внешних библиотек)
+    const qrModal = document.getElementById("qr-modal");
+    document.getElementById("qr-btn").addEventListener("click", () => {
+      const baseUrl = location.href.split("?")[0];
+      const shareUrl = `${baseUrl}?to=${myCode}`;
+      drawQR(document.getElementById("qr-canvas"), shareUrl);
+      qrModal.classList.add("open");
+    });
+    document.getElementById("qr-close").addEventListener("click", () => qrModal.classList.remove("open"));
+    qrModal.addEventListener("click", (e) => {
+      if (e.target === qrModal) qrModal.classList.remove("open");
+    });
+
+    function drawQR(canvas, text) {
+      // Компактный QR-кодировщик (Byte mode, ECC Level L, Versions 1..6)
+      const data = new TextEncoder().encode(text);
+      const CAP = [0, 17, 32, 53, 78, 106, 134];
+      const TOTAL_CW = [0, 26, 44, 70, 100, 134, 172];
+      const ECC_CW = [0, 7, 10, 15, 20, 26, 36];
+      let ver = 1;
+      while (ver < 6 && data.length > CAP[ver]) ver++;
+
+      const size = 17 + ver * 4;
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+
+      pushBits(0b0100, 4);
+      pushBits(data.length, 8);
+      for (const b of data) pushBits(b, 8);
+      const maxDataBits = (TOTAL_CW[ver] - ECC_CW[ver]) * 8;
+      pushBits(0, Math.min(4, maxDataBits - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+      const pads = [0xec, 0x11];
+      let pIdx = 0;
+      while (bits.length < maxDataBits) {
+        pushBits(pads[pIdx++ % 2], 8);
+      }
+
+      const dataBytes = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let b = 0;
+        for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+        dataBytes.push(b);
+      }
+
+      // GF(256) для кодов Рида-Соломона
+      const gfExp = new Uint8Array(512);
+      const gfLog = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        gfExp[i] = x;
+        gfLog[x] = i;
+        x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+      }
+      for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+      const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : gfExp[gfLog[a] + gfLog[b]]);
+
+      let gen = [1];
+      for (let i = 0; i < ECC_CW[ver]; i++) {
+        const next = new Array(gen.length + 1).fill(0);
+        const factor = gfExp[i];
+        for (let j = 0; j < gen.length; j++) {
+          next[j] ^= gen[j];
+          next[j + 1] ^= gfMul(gen[j], factor);
+        }
+        gen = next;
+      }
+
+      const ecc = new Array(ECC_CW[ver]).fill(0);
+      for (const b of dataBytes) {
+        const lead = b ^ ecc.shift();
+        ecc.push(0);
+        for (let i = 0; i < ECC_CW[ver]; i++) {
+          ecc[i] ^= gfMul(gen[i + 1], lead);
         }
       }
+
+      const codewords = [...dataBytes, ...ecc];
+      const mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+      const func = Array.from({ length: size }, () => new Uint8Array(size));
+
+      const setMod = (r, c, v, isFunc = true) => {
+        if (r >= 0 && r < size && c >= 0 && c < size) {
+          mat[r][c] = v ? 1 : 0;
+          if (isFunc) func[r][c] = 1;
+        }
+      };
+
+      const finder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const on = r >= 0 && r <= 6 && c >= 0 && c <= 6 &&
+              (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+            setMod(r0 + r, c0 + c, on);
+          }
+        }
+      };
+
       finder(0, 0);
       finder(0, size - 7);
       finder(size - 7, 0);
 
-      let hash = 0;
-      for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          if (grid[r][c] !== 0) continue;
-          const v = Math.sin(hash + r * 31 + c * 17) * 10000;
-          grid[r][c] = (v - Math.floor(v)) > 0.5 ? 1 : -1;
+      if (ver >= 2) {
+        const pos = size - 7;
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const on = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+            setMod(pos + r, pos + c, on);
+          }
         }
       }
 
+      for (let i = 8; i < size - 8; i++) {
+        setMod(6, i, i % 2 === 0);
+        setMod(i, 6, i % 2 === 0);
+      }
+      setMod(size - 8, 8, 1);
+
+      // Форматная информация (Mask 0, Level L -> 0x77c4)
+      const fmt = 0x77c4;
+      const fmtCoords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+      const fmtCoords2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >> (14 - i)) & 1;
+        setMod(fmtCoords1[i][0], fmtCoords1[i][1], bit);
+        setMod(fmtCoords2[i][0], fmtCoords2[i][1], bit);
+      }
+
+      // Размещение битов змейкой с маской 0 ((r + c) % 2 === 0)
+      let bitIdx = 0;
+      let up = true;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let i = 0; i < size; i++) {
+          const r = up ? size - 1 - i : i;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = col - dx;
+            if (!func[r][c]) {
+              const cw = codewords[bitIdx >> 3] || 0;
+              const rawBit = (cw >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+              const masked = rawBit ^ ((r + c) % 2 === 0 ? 1 : 0);
+              mat[r][c] = masked;
+            }
+          }
+        }
+        up = !up;
+      }
+
+      const ctx = canvas.getContext("2d");
+      const scale = Math.floor(canvas.width / (size + 4));
+      const offset = Math.floor((canvas.width - size * scale) / 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#1c1e21";
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-          if (grid[r][c] === 1) {
-            ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+          if (mat[r][c] === 1) {
+            ctx.fillRect(offset + c * scale, offset + r * scale, scale, scale);
           }
         }
       }
     }
 
-    document.getElementById("qr-btn").addEventListener("click", () => {
-      const link = location.origin + location.pathname + "?to=" + myCode;
-      drawSimpleQR(document.getElementById("qr-canvas"), link);
-      document.getElementById("qr-modal").classList.add("open");
-    });
-    document.getElementById("close-qr").addEventListener("click", () => {
-      document.getElementById("qr-modal").classList.remove("open");
-    });
-
+    // Старт
     connectBroker();
   </script>
 </body>
