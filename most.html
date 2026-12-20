@@ -59,7 +59,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       position: relative;
       z-index: 2;
     }
@@ -208,29 +208,28 @@
     /* Блок с кодом и бегущим персонажем */
     .code-card-wrapper {
       position: relative;
-      margin-top: 26px;
+      margin-top: 4px;
       margin-bottom: 14px;
     }
 
-    /* Бегущий персонаж по верхней кромке карточки с кодом */
+    /* Дорожка для бегущего персонажа прямо над карточкой с кодом */
     .runner-track {
-      position: absolute;
-      top: -46px;
-      left: 8px;
-      right: 8px;
-      height: 50px;
+      position: relative;
+      width: 100%;
+      height: 54px;
+      margin-bottom: -6px;
       pointer-events: none;
       z-index: 5;
-      overflow: visible;
+      overflow: hidden;
     }
 
     .runner-mover {
       position: absolute;
       bottom: 0;
       left: 0;
-      width: 52px;
-      height: 52px;
-      animation: runAcross 9s linear infinite;
+      width: 56px;
+      height: 54px;
+      animation: runAcross 8s linear infinite;
       pointer-events: auto;
       cursor: pointer;
     }
@@ -241,15 +240,15 @@
       object-fit: contain;
       mix-blend-mode: multiply;
       display: block;
-      animation: flipDirection 9s steps(1, end) infinite;
+      animation: flipDirection 8s steps(1, end) infinite;
     }
 
     @keyframes runAcross {
-      0% { left: 0%; }
-      48% { left: calc(100% - 52px); }
-      50% { left: calc(100% - 52px); }
-      98% { left: 0%; }
-      100% { left: 0%; }
+      0% { left: 4px; }
+      48% { left: calc(100% - 60px); }
+      50% { left: calc(100% - 60px); }
+      98% { left: 4px; }
+      100% { left: 4px; }
     }
 
     @keyframes flipDirection {
@@ -700,7 +699,10 @@
     <div class="code-card-wrapper">
       <div class="runner-track">
         <div id="runnerBtn" class="runner-mover" title="Больше полезных утилит">
-          <video class="runner-video" src="hero.mp4" autoplay loop muted playsinline></video>
+          <video id="runnerVideo" class="runner-video" autoplay loop muted playsinline>
+            <source src="hero.mp4" type="video/mp4" />
+            <source src="hero.mp4.mp4" type="video/mp4" />
+          </video>
         </div>
       </div>
 
@@ -867,11 +869,17 @@
       applyLanguage();
     });
 
-    // Настройка ссылок Taplink и PWA-манифеста с иконкой
+    // Настройка ссылок Taplink, автозапуска видео и PWA-манифеста с иконкой
     document.getElementById("taplinkBtn").href = TAPLINK_URL;
     document.getElementById("runnerBtn").addEventListener("click", () => {
       window.open(TAPLINK_URL, "_blank", "noopener,noreferrer");
     });
+
+    const runnerVideo = document.getElementById("runnerVideo");
+    if (runnerVideo) {
+      runnerVideo.muted = true;
+      runnerVideo.play().catch(() => {});
+    }
 
     (function injectPWA() {
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b95ff"/><stop offset="100%" stop-color="#0a74e6"/></linearGradient></defs><rect width="512" height="512" rx="120" fill="url(#g)"/><path d="M368 312v56a32 32 0 0 1-32 32H176a32 32 0 0 1-32-32v-56M320 200l-64-64-64 64M256 136v184" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
@@ -944,7 +952,6 @@
       document.getElementById("statusText").textContent = t(statusKey);
     }
 
-    // Кодирование MQTT-пакетов (CONNECT, SUBSCRIBE, PUBLISH, PINGREQ)
     function encodeVarLen(len) {
       const bytes = [];
       do {
@@ -994,7 +1001,6 @@
         }
         if (pos + remLen > buf.length) break;
         if (type === 2) {
-          // CONNACK
           isBrokerReady = true;
           clearTimeout(connectTimeout);
           ws.send(mqttSubscribePacket(ROOM_PREFIX + myCode));
@@ -1002,7 +1008,6 @@
           if (!isConnected) setStatus("ready", "status_ready");
           checkAutoConnectParam();
         } else if (type === 3) {
-          // PUBLISH
           const tLen = (buf[pos] << 8) | buf[pos + 1];
           const msgStart = pos + 2 + tLen;
           const msgBytes = buf.slice(msgStart, pos + remLen);
@@ -1244,14 +1249,11 @@
       showToast(t("toast_copied"));
     });
 
-    // Автономный генератор QR-кода без внешних библиотек
+    // Автономный генератор QR-кода
     function renderSimpleQR(container, text) {
-      // Используем проверенный компактный матричный кодировщик QR (Byte mode, Version 3-4)
-      const qrSvg = generateQrSvg(text);
-      container.innerHTML = qrSvg;
+      container.innerHTML = generateQrSvg(text);
     }
 
-    // Встроенный генератор QR-кода (Version 4, ECC L — вмещает до 78 байт URL)
     function generateQrSvg(text) {
       const data = new TextEncoder().encode(text);
       const ver = data.length <= 53 ? 3 : 4;
@@ -1259,12 +1261,11 @@
       const totalCodewords = ver === 3 ? 55 : 80;
       const ecCount = ver === 3 ? 15 : 20;
 
-      // Построение потока данных
       const bits = [];
       const pushBits = (val, len) => {
         for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
       };
-      pushBits(0b0100, 4); // Byte mode
+      pushBits(0b0100, 4);
       pushBits(data.length, 8);
       for (const b of data) pushBits(b, 8);
       pushBits(0, Math.min(4, totalCodewords * 8 - bits.length));
@@ -1283,7 +1284,6 @@
         pIdx++;
       }
 
-      // Reed-Solomon GF(256)
       const exp = new Uint8Array(512), log = new Uint8Array(256);
       let x = 1;
       for (let i = 0; i < 255; i++) {
@@ -1314,7 +1314,6 @@
       }
       const fullBytes = [...cw, ...msg.slice(cw.length)];
 
-      // Матрица QR
       const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
       const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
 
@@ -1340,7 +1339,6 @@
       placeFinder(0, size - 7);
       placeFinder(size - 7, 0);
 
-      // Alignment pattern
       const ap = size - 7;
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
@@ -1349,14 +1347,12 @@
         }
       }
 
-      // Timing patterns
       for (let i = 8; i < size - 8; i++) {
         setMod(6, i, i % 2 === 0 ? 1 : 0);
         setMod(i, 6, i % 2 === 0 ? 1 : 0);
       }
       setMod(size - 8, 8, 1);
 
-      // Резерв формата
       for (let i = 0; i < 9; i++) {
         if (i !== 6) { isFunc[8][i] = 1; isFunc[i][8] = 1; }
       }
@@ -1365,7 +1361,6 @@
         isFunc[size - 1 - i][8] = 1;
       }
 
-      // Заполнение данными с маской 0 ((r + c) % 2 === 0)
       let bitIdx = 0;
       const totalBits = fullBytes.length * 8;
       let up = true;
@@ -1389,7 +1384,6 @@
         up = !up;
       }
 
-      // Format info для ECC L (01), Mask 0 (000) -> 0x77c4
       const fmt = 0x77c4;
       for (let i = 0; i < 6; i++) setMod(8, i, (fmt >> (14 - i)) & 1);
       setMod(8, 7, (fmt >> 8) & 1);
@@ -1495,7 +1489,7 @@
         mime: file.type || "application/octet-stream"
       }));
 
-      const CHUNK_SIZE = 32768; // 32 KB
+      const CHUNK_SIZE = 32768;
       let offset = 0;
       const startTime = performance.now();
 
@@ -1508,7 +1502,6 @@
         const slice = file.slice(offset, offset + CHUNK_SIZE);
         const buf = await slice.arrayBuffer();
 
-        // Упаковка: [idLen(1 byte)] + [id bytes] + [chunk bytes]
         const idBytes = strBytes(fileId);
         const packet = new Uint8Array(1 + idBytes.length + buf.byteLength);
         packet[0] = idBytes.length;
@@ -1576,7 +1569,6 @@
               actions.appendChild(a);
               entry.card.el.appendChild(actions);
 
-              // Автозапуск скачивания
               a.click();
               incomingFiles.delete(msg.id);
             }
