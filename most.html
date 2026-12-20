@@ -216,7 +216,7 @@
     .runner-track {
       position: relative;
       width: 100%;
-      height: 54px;
+      height: 56px;
       margin-bottom: -6px;
       pointer-events: none;
       z-index: 5;
@@ -227,8 +227,8 @@
       position: absolute;
       bottom: 0;
       left: 0;
-      width: 56px;
-      height: 54px;
+      width: 58px;
+      height: 56px;
       animation: runAcross 8s linear infinite;
       pointer-events: auto;
       cursor: pointer;
@@ -240,13 +240,14 @@
       object-fit: contain;
       mix-blend-mode: multiply;
       display: block;
+      background: transparent;
       animation: flipDirection 8s steps(1, end) infinite;
     }
 
     @keyframes runAcross {
       0% { left: 4px; }
-      48% { left: calc(100% - 60px); }
-      50% { left: calc(100% - 60px); }
+      48% { left: calc(100% - 62px); }
+      50% { left: calc(100% - 62px); }
       98% { left: 4px; }
       100% { left: 4px; }
     }
@@ -697,12 +698,9 @@
 
     <!-- Карточка с кодом и бегущим персонажем сверху -->
     <div class="code-card-wrapper">
-      <div class="runner-track">
+      <div id="runnerTrack" class="runner-track" style="display:none;">
         <div id="runnerBtn" class="runner-mover" title="Больше полезных утилит">
-          <video id="runnerVideo" class="runner-video" autoplay loop muted playsinline>
-            <source src="hero.mp4" type="video/mp4" />
-            <source src="hero.mp4.mp4" type="video/mp4" />
-          </video>
+          <video id="runnerVideo" class="runner-video" autoplay loop muted playsinline webkit-playsinline></video>
         </div>
       </div>
 
@@ -869,17 +867,59 @@
       applyLanguage();
     });
 
-    // Настройка ссылок Taplink, автозапуска видео и PWA-манифеста с иконкой
+    // Настройка ссылок Taplink и автоматический поиск загруженного видео в репозитории GitHub
     document.getElementById("taplinkBtn").href = TAPLINK_URL;
     document.getElementById("runnerBtn").addEventListener("click", () => {
       window.open(TAPLINK_URL, "_blank", "noopener,noreferrer");
     });
 
-    const runnerVideo = document.getElementById("runnerVideo");
-    if (runnerVideo) {
-      runnerVideo.muted = true;
-      runnerVideo.play().catch(() => {});
-    }
+    (async function loadRunnerMedia() {
+      const track = document.getElementById("runnerTrack");
+      const video = document.getElementById("runnerVideo");
+      const baseRaw = "https://raw.githubusercontent.com/budtobuddhalab/commondata/main/";
+      const candidates = [
+        "hero.mp4",
+        "hero.mp4.mp4",
+        baseRaw + "hero.mp4",
+        baseRaw + "hero.mp4.mp4"
+      ];
+
+      // Пробуем найти точный файл через список файлов репозитория GitHub
+      try {
+        const res = await fetch("https://api.github.com/repos/budtobuddhalab/commondata/contents/");
+        if (res.ok) {
+          const files = await res.json();
+          if (Array.isArray(files)) {
+            const mp4Files = files.filter(f => /\.(mp4|webm|mov)$/i.test(f.name));
+            const heroMatch = mp4Files.find(f => /hero/i.test(f.name)) || mp4Files[0];
+            if (heroMatch) {
+              candidates.unshift(heroMatch.name);
+              if (heroMatch.download_url) candidates.unshift(heroMatch.download_url);
+            }
+          }
+        }
+      } catch (e) {}
+
+      let idx = 0;
+      function tryNextSource() {
+        if (idx >= candidates.length) return;
+        const src = candidates[idx++];
+        video.src = src;
+        video.load();
+      }
+
+      video.onloadeddata = () => {
+        track.style.display = "block";
+        video.muted = true;
+        video.play().catch(() => {});
+      };
+
+      video.onerror = () => {
+        tryNextSource();
+      };
+
+      tryNextSource();
+    })();
 
     (function injectPWA() {
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b95ff"/><stop offset="100%" stop-color="#0a74e6"/></linearGradient></defs><rect width="512" height="512" rx="120" fill="url(#g)"/><path d="M368 312v56a32 32 0 0 1-32 32H176a32 32 0 0 1-32-32v-56M320 200l-64-64-64 64M256 136v184" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
