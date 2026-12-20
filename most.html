@@ -7,15 +7,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Budto_Мост" />
   <title>Budto_Мост</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+  <!-- Лёгкий клиент MQTT поверх WebSocket для мгновенного поиска устройств через резервные облачные узлы -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
   <style>
     :root {
       --bg-base: #f2f3f7;
-      --glass-card: rgba(255, 255, 255, 0.72);
-      --glass-sub: rgba(255, 255, 255, 0.56);
-      --glass-input: rgba(255, 255, 255, 0.85);
-      --glass-border: rgba(255, 255, 255, 0.9);
-      --hairline: rgba(0, 0, 0, 0.06);
+      --glass-card: rgba(255, 255, 255, 0.76);
+      --glass-sub: rgba(255, 255, 255, 0.6);
+      --glass-input: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --hairline: rgba(0, 0, 0, 0.07);
       --text-primary: #1d1d1f;
       --text-secondary: #6e6e73;
       --text-tertiary: #8e8e93;
@@ -68,7 +69,6 @@
       gap: 16px;
     }
 
-    /* Шапка */
     .header {
       display: flex;
       align-items: center;
@@ -82,7 +82,6 @@
       gap: 12px;
     }
 
-    /* Зафиксированная иконка приложения */
     .brand-icon {
       width: 40px;
       height: 40px;
@@ -115,14 +114,14 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.82);
       border: 1px solid var(--hairline);
       font-size: 12px;
       font-weight: 500;
       color: var(--text-secondary);
       white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
       cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
     }
 
     .status-dot {
@@ -146,7 +145,6 @@
       background: var(--red);
     }
 
-    /* Блок кода и подключения */
     .glass-panel {
       background: var(--glass-sub);
       border: 1px solid var(--glass-border);
@@ -195,7 +193,7 @@
       height: 34px;
       border-radius: 50%;
       border: 1px solid var(--hairline);
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.88);
       color: var(--text-secondary);
       display: inline-flex;
       align-items: center;
@@ -237,7 +235,7 @@
     }
 
     .code-input::placeholder {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 400;
       letter-spacing: 0;
       color: var(--text-tertiary);
@@ -251,7 +249,7 @@
 
     .primary-btn {
       height: 46px;
-      padding: 0 20px;
+      padding: 0 18px;
       border-radius: 14px;
       border: none;
       background: var(--accent);
@@ -285,12 +283,11 @@
       background: rgba(255, 59, 48, 0.18);
     }
 
-    /* Зона отправки файлов */
     .drop-zone {
       position: relative;
       border-radius: 22px;
       border: 1.5px dashed rgba(0, 122, 255, 0.28);
-      background: rgba(255, 255, 255, 0.52);
+      background: rgba(255, 255, 255, 0.56);
       padding: 24px 16px;
       text-align: center;
       cursor: pointer;
@@ -299,7 +296,7 @@
 
     .drop-zone:hover,
     .drop-zone.dragover {
-      background: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.88);
       border-color: var(--accent);
     }
 
@@ -332,7 +329,6 @@
       margin-top: 4px;
     }
 
-    /* Отправка текста */
     .text-row {
       display: flex;
       gap: 8px;
@@ -391,7 +387,6 @@
       cursor: not-allowed;
     }
 
-    /* Лента передач */
     .feed-header {
       display: flex;
       align-items: center;
@@ -417,7 +412,7 @@
     }
 
     .feed-item {
-      background: rgba(255, 255, 255, 0.78);
+      background: rgba(255, 255, 255, 0.82);
       border: 1px solid var(--glass-border);
       border-radius: 16px;
       padding: 12px 14px;
@@ -502,13 +497,12 @@
       background: var(--green);
     }
 
-    /* Всплывающее уведомление */
     .toast {
       position: fixed;
       bottom: 22px;
       left: 50%;
       transform: translateX(-50%) translateY(20px);
-      background: rgba(29, 29, 31, 0.86);
+      background: rgba(29, 29, 31, 0.88);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       color: #ffffff;
@@ -520,6 +514,8 @@
       pointer-events: none;
       transition: opacity 0.22s ease, transform 0.22s ease;
       z-index: 100;
+      text-align: center;
+      max-width: 90vw;
     }
 
     .toast.show {
@@ -530,10 +526,8 @@
 </head>
 <body>
   <main class="app-shell">
-    <!-- Шапка -->
     <header class="header">
       <div class="brand">
-        <!-- Зафиксированная иконка приложения -->
         <div class="brand-icon" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 16V4" />
@@ -543,17 +537,16 @@
         </div>
         <div>
           <div class="brand-title">Budto_Мост</div>
-          <div class="brand-sub">Прямой обмен по сети</div>
+          <div class="brand-sub">Прямой шифрованный обмен</div>
         </div>
       </div>
 
-      <div class="status-pill" id="statusPill" title="Нажмите для перезапуска соединения">
+      <div class="status-pill" id="statusPill" title="Нажмите для обновления связи">
         <span class="status-dot" id="statusDot"></span>
-        <span id="statusText">Запуск...</span>
+        <span id="statusText">Поиск сети...</span>
       </div>
     </header>
 
-    <!-- Код устройства и подключение -->
     <section class="glass-panel">
       <div class="my-code-area">
         <span class="caption">Код этого устройства</span>
@@ -582,7 +575,6 @@
       </div>
     </section>
 
-    <!-- Зона выбора файлов -->
     <section class="drop-zone disabled" id="dropZone">
       <input type="file" id="fileInput" multiple hidden />
       <div class="drop-icon">
@@ -593,10 +585,9 @@
         </svg>
       </div>
       <div class="drop-title">Выбрать или перетащить файлы</div>
-      <div class="drop-hint">Без ограничений по размеру • Напрямую</div>
+      <div class="drop-hint">Без ограничений • Напрямую между устройствами</div>
     </section>
 
-    <!-- Отправка текста или ссылки -->
     <section class="text-row">
       <input
         type="text"
@@ -613,7 +604,6 @@
       </button>
     </section>
 
-    <!-- История передач -->
     <section id="feedSection" hidden>
       <div class="feed-header">
         <span class="caption">Передачи</span>
@@ -627,15 +617,15 @@
 
   <script>
     (() => {
-      const CODE_LENGTH = 6;
-      const PEER_PREFIX = 'budto-most-v2-secure-';
-      const CHUNK_SIZE = 64 * 1024; // 64 КБ на пакет для стабильной потоковой передачи
-
-      // Список сигнальных узлов с автоматическим переключением при задержке на мобильных сетях
-      const SIGNAL_SERVERS = [
-        { host: '0.peerjs.com', port: 443, path: '/', secure: true },
-        { host: 'peerjs-server.herokuapp.com', port: 443, path: '/', secure: true }
+      // Набор быстрых независимых облачных узлов (WSS) — если первый недоступен, мгновенно берётся следующий
+      const BROKERS = [
+        { host: 'broker.emqx.io', port: 8084, path: '/mqtt' },
+        { host: 'broker.hivemq.com', port: 8884, path: '/mqtt' },
+        { host: 'test.mosquitto.org', port: 8081, path: '' }
       ];
+
+      const TOPIC_ROOT = 'budto-most-secure-v2/';
+      const CHUNK_SIZE = 32 * 1024; // 32 КБ — оптимальный размер пакета для мобильных браузеров
 
       const statusPill = document.getElementById('statusPill');
       const statusDot = document.getElementById('statusDot');
@@ -653,19 +643,23 @@
       const clearFeedBtn = document.getElementById('clearFeedBtn');
       const toastEl = document.getElementById('toast');
 
-      let peer = null;
-      let conn = null;
+      let mqttClient = null;
+      let brokerIndex = 0;
+      let brokerReady = false;
       let myCode = '';
+      let targetCode = '';
+      let pc = null;
+      let dc = null;
+      let isConnected = false;
       let toastTimer = null;
-      let bootWatchdog = null;
-      let serverIndex = 0;
+      let connectTimeout = null;
       const incomingFiles = new Map();
 
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
       }
 
       function setStatus(state, text) {
@@ -680,17 +674,13 @@
         return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' ГБ';
       }
 
-      function generateCode() {
-        // Криптостойкая генерация 6-значного кода
-        if (window.crypto && window.crypto.getRandomValues) {
-          const arr = new Uint32Array(1);
-          window.crypto.getRandomValues(arr);
-          return String(100000 + (arr[0] % 900000));
-        }
-        return String(Math.floor(100000 + Math.random() * 900000));
+      function generate6DigitCode() {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        return String(100000 + (arr[0] % 900000));
       }
 
-      function updateConnectedUI(isConnected) {
+      function updateUIState() {
         if (isConnected) {
           setStatus('connected', 'Подключено');
           connectBtn.textContent = 'Отключить';
@@ -701,10 +691,15 @@
           textInput.disabled = false;
           sendTextBtn.disabled = false;
         } else {
-          setStatus(peer && !peer.disconnected && peer.open ? 'ready' : '', peer && !peer.disconnected && peer.open ? 'Готов к связи' : 'Поиск сети...');
+          if (brokerReady) {
+            setStatus('ready', 'Готов к связи');
+            myCodeEl.textContent = myCode;
+          } else {
+            setStatus('', 'Поиск узла...');
+          }
           connectBtn.textContent = 'Соединить';
           connectBtn.classList.remove('disconnect-btn');
-          connectBtn.disabled = !(peer && !peer.disconnected && peer.open && remoteCodeInput.value.trim().length === CODE_LENGTH);
+          connectBtn.disabled = !(brokerReady && remoteCodeInput.value.trim().length === 6);
           remoteCodeInput.disabled = false;
           dropZone.classList.add('disabled');
           textInput.disabled = true;
@@ -712,122 +707,208 @@
         }
       }
 
-      function initPeer(forceNextServer = false) {
-        clearTimeout(bootWatchdog);
-
-        if (typeof Peer === 'undefined') {
-          setStatus('error', 'Нет сети');
-          showToast('Не удалось загрузить модуль связи');
+      function connectBroker(index) {
+        if (typeof Paho === 'undefined') {
+          setStatus('error', 'Нет доступа к сети');
+          showToast('Модуль связи заблокирован браузером');
           return;
         }
 
-        if (peer) {
-          try { peer.destroy(); } catch (e) {}
-          peer = null;
+        brokerIndex = index % BROKERS.length;
+        const b = BROKERS[brokerIndex];
+        brokerReady = false;
+        updateUIState();
+
+        if (!myCode) {
+          myCode = generate6DigitCode();
         }
 
-        if (forceNextServer) {
-          serverIndex = (serverIndex + 1) % SIGNAL_SERVERS.length;
-        }
-
-        myCode = generateCode();
-        myCodeEl.textContent = '••••••';
-        setStatus('', 'Подключение...');
-
-        const currentServer = SIGNAL_SERVERS[serverIndex];
-
-        peer = new Peer(PEER_PREFIX + myCode, {
-          host: currentServer.host,
-          port: currentServer.port,
-          path: currentServer.path,
-          secure: currentServer.secure,
-          debug: 0,
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun2.l.google.com:19302' },
-              { urls: 'stun:stun.cloudflare.com:3478' }
-            ]
+        const clientId = 'bm_' + myCode + '_' + Math.random().toString(36).slice(2, 7);
+        try {
+          if (mqttClient && mqttClient.isConnected()) {
+            mqttClient.disconnect();
           }
-        });
+        } catch (e) {}
 
-        // Если сервер не ответил за 4.5 секунды (частая проблема мобильных сетей), перезапускаем с резервным узлом
-        bootWatchdog = setTimeout(() => {
-          if (!peer || !peer.open) {
-            initPeer(true);
+        mqttClient = new Paho.MQTT.Client(b.host, b.port, b.path, clientId);
+
+        // Жёсткий тайм-аут 4 секунды на попытку подключения к брокеру — без зависаний
+        const fallbackTimer = setTimeout(() => {
+          if (!brokerReady) {
+            connectBroker(brokerIndex + 1);
           }
-        }, 4500);
+        }, 4000);
 
-        peer.on('open', () => {
-          clearTimeout(bootWatchdog);
-          myCodeEl.textContent = myCode;
-          updateConnectedUI(false);
-        });
-
-        peer.on('connection', (incomingConn) => {
-          // Закрываем комнату от третьих лиц, если соединение уже установлено
-          if (conn && conn.open) {
-            incomingConn.close();
-            return;
+        mqttClient.onConnectionLost = () => {
+          brokerReady = false;
+          if (!isConnected) {
+            updateUIState();
+            setTimeout(() => connectBroker(brokerIndex + 1), 1000);
           }
-          setupConnection(incomingConn);
-          showToast('Устройство подключилось');
-        });
+        };
 
-        peer.on('error', (err) => {
-          clearTimeout(bootWatchdog);
-          if (err.type === 'unavailable-id') {
-            initPeer(false);
-            return;
-          }
-          if (err.type === 'peer-unavailable') {
-            showToast('Код не найден. Проверьте 6 цифр');
-            updateConnectedUI(false);
-            return;
-          }
-          setStatus('error', 'Сбой узла');
-          bootWatchdog = setTimeout(() => initPeer(true), 2000);
-        });
+        mqttClient.onMessageArrived = (message) => {
+          try {
+            const payload = JSON.parse(message.payloadString);
+            handleSignalMessage(payload);
+          } catch (e) {}
+        };
 
-        peer.on('disconnected', () => {
-          if (peer && !peer.destroyed) {
-            setStatus('', 'Переподключение...');
-            bootWatchdog = setTimeout(() => {
-              if (peer && peer.disconnected) {
-                initPeer(true);
-              }
-            }, 3500);
-            try { peer.reconnect(); } catch (e) { initPeer(true); }
+        mqttClient.connect({
+          useSSL: true,
+          timeout: 4,
+          keepAliveInterval: 20,
+          onSuccess: () => {
+            clearTimeout(fallbackTimer);
+            brokerReady = true;
+            mqttClient.subscribe(TOPIC_ROOT + myCode);
+            updateUIState();
+          },
+          onFailure: () => {
+            clearTimeout(fallbackTimer);
+            connectBroker(brokerIndex + 1);
           }
         });
       }
 
-      function setupConnection(connection) {
-        conn = connection;
-
-        conn.on('open', () => {
-          const remoteDigits = conn.peer.replace(PEER_PREFIX, '');
-          if (/^\d{6}$/.test(remoteDigits)) {
-            remoteCodeInput.value = remoteDigits;
-          }
-          updateConnectedUI(true);
-        });
-
-        conn.on('data', handleIncomingData);
-
-        conn.on('close', () => {
-          conn = null;
-          updateConnectedUI(false);
-          showToast('Соединение закрыто');
-        });
-
-        conn.on('error', () => {
-          conn = null;
-          updateConnectedUI(false);
-          showToast('Сбой передачи');
-        });
+      function sendSignal(toCode, obj) {
+        if (!mqttClient || !brokerReady) return;
+        const msg = new Paho.MQTT.Message(JSON.stringify({ ...obj, from: myCode }));
+        msg.destinationName = TOPIC_ROOT + toCode;
+        mqttClient.send(msg);
       }
+
+      function createPeerConnection(remote) {
+        cleanupWebRTC(false);
+        targetCode = remote;
+
+        pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+          ]
+        });
+
+        pc.onicecandidate = (e) => {
+          if (e.candidate) {
+            sendSignal(targetCode, { type: 'ice', candidate: e.candidate });
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (!pc) return;
+          if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            if (isConnected) {
+              cleanupWebRTC(true);
+              showToast('Соединение завершено');
+            }
+          }
+        };
+
+        pc.ondatachannel = (e) => {
+          setupDataChannel(e.channel);
+        };
+      }
+
+      function setupDataChannel(channel) {
+        dc = channel;
+        dc.binaryType = 'arraybuffer';
+
+        dc.onopen = () => {
+          clearTimeout(connectTimeout);
+          isConnected = true;
+          if (/^\d{6}$/.test(targetCode)) {
+            remoteCodeInput.value = targetCode;
+          }
+          updateUIState();
+          showToast('Устройства соединены');
+        };
+
+        dc.onclose = () => {
+          cleanupWebRTC(true);
+          showToast('Связь закрыта');
+        };
+
+        dc.onerror = () => {
+          cleanupWebRTC(true);
+          showToast('Ошибка канала передачи');
+        };
+
+        dc.onmessage = (e) => {
+          if (typeof e.data === 'string') {
+            try {
+              handleDataMessage(JSON.parse(e.data));
+            } catch (err) {}
+          } else {
+            handleBinaryChunk(e.data);
+          }
+        };
+      }
+
+      function cleanupWebRTC(notifyUser) {
+        clearTimeout(connectTimeout);
+        isConnected = false;
+        if (dc) {
+          try { dc.close(); } catch (e) {}
+          dc = null;
+        }
+        if (pc) {
+          try { pc.close(); } catch (e) {}
+          pc = null;
+        }
+        updateUIState();
+      }
+
+      async function handleSignalMessage(msg) {
+        if (!msg || !msg.from) return;
+
+        // Если уже соединены с другим устройством — игнорируем посторонние запросы
+        if (isConnected && msg.from !== targetCode) return;
+
+        if (msg.type === 'offer') {
+          createPeerConnection(msg.from);
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          sendSignal(msg.from, { type: 'answer', sdp: pc.localDescription });
+          return;
+        }
+
+        if (msg.type === 'answer' && pc && msg.from === targetCode) {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          return;
+        }
+
+        if (msg.type === 'ice' && pc && msg.from === targetCode && msg.candidate) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+          } catch (e) {}
+        }
+      }
+
+      async function startCall(code) {
+        setStatus('', 'Соединение...');
+        connectBtn.disabled = true;
+
+        createPeerConnection(code);
+        const channel = pc.createDataChannel('budto-data', { ordered: true });
+        setupDataChannel(channel);
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendSignal(code, { type: 'offer', sdp: pc.localDescription });
+
+        connectTimeout = setTimeout(() => {
+          if (!isConnected) {
+            cleanupWebRTC(false);
+            showToast('Код не отвечает. Проверьте цифры на втором экране');
+          }
+        }, 12000);
+      }
+
+      // Лента передач и приём файлов
+      let currentIncomingId = null;
 
       function createFeedCard({ title, meta, withProgress = false }) {
         feedSection.hidden = false;
@@ -867,9 +948,7 @@
         return { item, top, metaEl, progressFill };
       }
 
-      function handleIncomingData(data) {
-        if (!data || typeof data !== 'object') return;
-
+      function handleDataMessage(data) {
         if (data.type === 'text') {
           const card = createFeedCard({
             title: 'Получено сообщение',
@@ -891,6 +970,7 @@
         }
 
         if (data.type === 'file-start') {
+          currentIncomingId = data.id;
           const card = createFeedCard({
             title: data.name,
             meta: `Получение • ${formatSize(data.size)}`,
@@ -904,19 +984,6 @@
             chunks: [],
             card
           });
-          return;
-        }
-
-        if (data.type === 'file-chunk') {
-          const entry = incomingFiles.get(data.id);
-          if (!entry) return;
-          entry.chunks.push(data.chunk);
-          entry.received += data.chunk.byteLength || data.chunk.size || 0;
-          const pct = entry.size > 0 ? Math.min(100, Math.round((entry.received / entry.size) * 100)) : 100;
-          if (entry.card.progressFill) {
-            entry.card.progressFill.style.width = pct + '%';
-          }
-          entry.card.metaEl.textContent = `Получение ${pct}% • ${formatSize(entry.size)}`;
           return;
         }
 
@@ -941,12 +1008,26 @@
 
           downloadLink.click();
           incomingFiles.delete(data.id);
+          currentIncomingId = null;
           showToast('Файл получен');
         }
       }
 
+      function handleBinaryChunk(buffer) {
+        if (!currentIncomingId) return;
+        const entry = incomingFiles.get(currentIncomingId);
+        if (!entry) return;
+        entry.chunks.push(buffer);
+        entry.received += buffer.byteLength;
+        const pct = entry.size > 0 ? Math.min(100, Math.round((entry.received / entry.size) * 100)) : 100;
+        if (entry.card.progressFill) {
+          entry.card.progressFill.style.width = pct + '%';
+        }
+        entry.card.metaEl.textContent = `Получение ${pct}% • ${formatSize(entry.size)}`;
+      }
+
       async function sendFile(file) {
-        if (!conn || !conn.open) {
+        if (!dc || dc.readyState !== 'open') {
           showToast('Сначала соедините устройства');
           return;
         }
@@ -958,34 +1039,29 @@
           withProgress: true
         });
 
-        conn.send({
+        dc.send(JSON.stringify({
           type: 'file-start',
           id: fileId,
           name: file.name,
           size: file.size,
           mime: file.type
-        });
+        }));
 
         let offset = 0;
         while (offset < file.size) {
-          if (!conn || !conn.open) {
+          if (!dc || dc.readyState !== 'open') {
             card.metaEl.textContent = 'Прервано';
             return;
           }
 
-          const dc = conn.dataChannel;
-          if (dc && dc.bufferedAmount > 4 * 1024 * 1024) {
-            await new Promise((resolve) => setTimeout(resolve, 25));
+          if (dc.bufferedAmount > 2 * 1024 * 1024) {
+            await new Promise((r) => setTimeout(r, 20));
             continue;
           }
 
           const slice = file.slice(offset, offset + CHUNK_SIZE);
           const buffer = await slice.arrayBuffer();
-          conn.send({
-            type: 'file-chunk',
-            id: fileId,
-            chunk: buffer
-          });
+          dc.send(buffer);
 
           offset += buffer.byteLength;
           const pct = Math.min(100, Math.round((offset / file.size) * 100));
@@ -995,7 +1071,7 @@
           card.metaEl.textContent = `Отправка ${pct}% • ${formatSize(file.size)}`;
         }
 
-        conn.send({ type: 'file-end', id: fileId });
+        dc.send(JSON.stringify({ type: 'file-end', id: fileId }));
         if (card.progressFill) {
           card.progressFill.style.width = '100%';
           card.progressFill.classList.add('done');
@@ -1006,12 +1082,12 @@
       function sendText() {
         const value = textInput.value.trim();
         if (!value) return;
-        if (!conn || !conn.open) {
+        if (!dc || dc.readyState !== 'open') {
           showToast('Сначала соедините устройства');
           return;
         }
 
-        conn.send({ type: 'text', text: value });
+        dc.send(JSON.stringify({ type: 'text', text: value }));
         const card = createFeedCard({
           title: 'Отправлено сообщение',
           meta: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -1039,24 +1115,22 @@
         document.body.removeChild(temp);
       }
 
-      // Принудительный перезапуск при клике на индикатор статуса (если телефон долго спал в фоне)
+      // События
       statusPill.addEventListener('click', () => {
-        if (!conn || !conn.open) {
-          initPeer(true);
-          showToast('Обновление связи...');
+        if (!isConnected) {
+          showToast('Смена облачного узла...');
+          connectBroker(brokerIndex + 1);
         }
       });
 
       copyCodeBtn.addEventListener('click', () => {
-        if (!myCode || myCodeEl.textContent.includes('•')) return;
+        if (!myCode) return;
         copyTextFallback(myCode, 'Код ' + myCode + ' скопирован');
       });
 
       remoteCodeInput.addEventListener('input', () => {
-        remoteCodeInput.value = remoteCodeInput.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-        if (!conn || !conn.open) {
-          connectBtn.disabled = !(peer && !peer.disconnected && peer.open && remoteCodeInput.value.length === CODE_LENGTH);
-        }
+        remoteCodeInput.value = remoteCodeInput.value.replace(/\D/g, '').slice(0, 6);
+        updateUIState();
       });
 
       remoteCodeInput.addEventListener('keydown', (e) => {
@@ -1066,29 +1140,22 @@
       });
 
       connectBtn.addEventListener('click', () => {
-        if (conn && conn.open) {
-          conn.close();
-          conn = null;
-          updateConnectedUI(false);
+        if (isConnected) {
+          cleanupWebRTC(true);
           return;
         }
-
-        const targetCode = remoteCodeInput.value.trim();
-        if (targetCode.length !== CODE_LENGTH) return;
-        if (targetCode === myCode) {
-          showToast('Укажите код другого устройства');
+        const target = remoteCodeInput.value.trim();
+        if (target.length !== 6) return;
+        if (target === myCode) {
+          showToast('Укажите 6 цифр другого устройства');
           return;
         }
-
-        setStatus('', 'Подключение...');
-        connectBtn.disabled = true;
-        const outgoingConn = peer.connect(PEER_PREFIX + targetCode, { reliable: true });
-        setupConnection(outgoingConn);
+        startCall(target);
       });
 
       dropZone.addEventListener('click', () => {
-        if (!conn || !conn.open) {
-          showToast('Сначала соедините устройства по коду');
+        if (!isConnected) {
+          showToast('Сначала соедините устройства по 6 цифрам');
           return;
         }
         fileInput.click();
@@ -1104,7 +1171,7 @@
 
       dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        if (conn && conn.open) dropZone.classList.add('dragover');
+        if (isConnected) dropZone.classList.add('dragover');
       });
 
       dropZone.addEventListener('dragleave', () => {
@@ -1114,8 +1181,8 @@
       dropZone.addEventListener('drop', async (e) => {
         e.preventDefault();
         dropZone.classList.remove('dragover');
-        if (!conn || !conn.open) {
-          showToast('Сначала соедините устройства по коду');
+        if (!isConnected) {
+          showToast('Сначала соедините устройства по 6 цифрам');
           return;
         }
         const files = Array.from(e.dataTransfer.files || []);
@@ -1134,14 +1201,7 @@
         feedSection.hidden = true;
       });
 
-      // Автовосстановление при возврате на вкладку телефона после блокировки экрана
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && (!peer || peer.disconnected || !peer.open)) {
-          initPeer(false);
-        }
-      });
-
-      initPeer(false);
+      connectBroker(0);
     })();
   </script>
 </body>
