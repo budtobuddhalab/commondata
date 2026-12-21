@@ -74,6 +74,10 @@
       cursor: grabbing;
     }
 
+    #viewport.drawing-cursor {
+      cursor: crosshair;
+    }
+
     #world {
       position: absolute;
       top: 0;
@@ -83,7 +87,7 @@
       transform-origin: 0 0;
     }
 
-    /* Слой линий SVG */
+    /* Слой линий SVG (стрелки) */
     #edges-layer {
       position: absolute;
       top: 0;
@@ -92,6 +96,51 @@
       height: 1px;
       overflow: visible;
       pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Слой рисунков маркера SVG */
+    #drawings-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .drawing-group {
+      pointer-events: auto;
+      cursor: move;
+    }
+
+    .drawing-hit-area {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 18px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .drawing-stroke {
+      fill: none;
+      stroke-width: 4.5px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.85;
+      transition: opacity 0.15s, filter 0.15s;
+    }
+
+    .drawing-group:hover .drawing-stroke {
+      opacity: 1;
+      filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.5));
+    }
+
+    .drawing-group.selected .drawing-stroke {
+      opacity: 1;
+      filter: drop-shadow(0 0 6px var(--accent));
     }
 
     .edge-path {
@@ -114,6 +163,103 @@
       stroke-width: 2.5px;
       stroke-dasharray: 6, 6;
       pointer-events: none;
+    }
+
+    /* Плавающая панель управления выделенным рисунком маркера */
+    #drawing-controls {
+      position: fixed;
+      bottom: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+      z-index: 120;
+    }
+
+    #drawing-controls.open {
+      display: flex;
+    }
+
+    .mini-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+
+    .mini-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    /* Произвольный текст (стикер-заметка) на поле */
+    .text-note {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      min-width: 110px;
+      max-width: 320px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--card-bg);
+      border: 1.5px solid var(--note-color, var(--panel-border));
+      backdrop-filter: blur(6px);
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.4;
+      cursor: move;
+      z-index: 8;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .text-note.selected {
+      box-shadow: 0 0 0 2.5px var(--accent), 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .text-note-content {
+      cursor: text;
+      min-height: 20px;
+    }
+
+    .text-note-actions {
+      position: absolute;
+      top: -16px;
+      right: -10px;
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 20;
+    }
+
+    .text-note:hover .text-note-actions,
+    .text-note.selected .text-note-actions {
+      opacity: 1;
+    }
+
+    .inline-note-input {
+      width: 240px;
+      min-height: 64px;
+      background: var(--modal-bg);
+      color: var(--text-main);
+      border: 1.5px solid var(--accent);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      font-family: inherit;
+      resize: both;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     /* Узлы (Папки) */
@@ -660,6 +806,12 @@
       <button class="btn btn-primary" id="btn-add-folder" title="Создать папку на текущем уровне">
         <span>+ Папка</span>
       </button>
+      <button class="btn" id="btn-add-text" title="Добавить произвольную текстовую заметку на поле">
+        <span>T Текст</span>
+      </button>
+      <button class="btn" id="btn-draw-mode" title="Рисовать маркером или обводить в любом месте">
+        <span>🖍 Маркер</span>
+      </button>
       <button class="btn" id="btn-connect-mode" title="Соединить две папки стрелкой">
         <span>↗ Связать</span>
       </button>
@@ -680,6 +832,14 @@
     <div id="breadcrumbs"></div>
   </div>
 
+  <!-- Плавающая панель действий для выделенного рисунка маркера -->
+  <div id="drawing-controls">
+    <span style="font-size:12px; color:var(--text-muted);">Цвет:</span>
+    <div id="drawing-swatches" style="display:flex; gap:5px;"></div>
+    <div class="divider"></div>
+    <button class="btn" id="btn-delete-drawing" style="padding:4px 9px; color:var(--danger);">✕ Удалить</button>
+  </div>
+
   <div id="toast">Сохранено</div>
 
   <!-- Бесконечное поле -->
@@ -697,6 +857,11 @@
         <g id="edges-group"></g>
         <path id="temp-edge" class="edge-temp" d="" style="display:none;" marker-end="url(#arrowhead-temp)"></path>
       </svg>
+      <svg id="drawings-layer">
+        <g id="drawings-group"></g>
+        <path id="temp-drawing" class="drawing-stroke" d="" style="display:none; pointer-events:none;"></path>
+      </svg>
+      <div id="texts-layer"></div>
       <div id="nodes-layer"></div>
     </div>
   </div>
@@ -805,8 +970,10 @@
       let state = {
         currentFolderId: null, // null = корневой уровень
         rootCamera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 },
-        nodes: [], // { id, parentId, x, y, title, desc, color, files: [{id, name, size, type, dataUrl}], camera }
-        edges: []  // { id, parentId, from, to }
+        nodes: [],    // { id, parentId, x, y, title, desc, color, files: [{id, name, size, type, dataUrl}], camera }
+        edges: [],    // { id, parentId, from, to }
+        texts: [],    // { id, parentId, x, y, text, color }
+        drawings: []  // { id, parentId, x, y, points: [{x, y}], color }
       };
 
       // Взаимодействие с холстом
@@ -817,12 +984,32 @@
       let dragStartScreen = { x: 0, y: 0 };
       let hasMovedNode = false;
 
+      // Перетаскивание текста или рисунка маркера
+      let draggingText = null;
+      let textDragOffset = { x: 0, y: 0 };
+      let textDragStartScreen = { x: 0, y: 0 };
+      let hasMovedText = false;
+
+      let draggingDrawing = null;
+      let drawingDragOffset = { x: 0, y: 0 };
+      let drawingDragStartScreen = { x: 0, y: 0 };
+      let hasMovedDrawing = false;
+
+      // Режим рисования маркером
+      let drawMode = false;
+      let isDrawingStroke = false;
+      let currentStrokePoints = [];
+      let activeMarkerColor = COLORS[2];
+
       let connectMode = false;
       let connectSourceId = null;
       let selectedNodeId = null;
+      let selectedTextId = null;
+      let selectedDrawingId = null;
 
       // Состояние быстрого редактирования текста прямо на карте
       let inlineEditing = null; // { nodeId, field: 'title' | 'desc' }
+      let editingTextNoteId = null;
 
       // Модальное окно
       let editingNodeId = null;
@@ -834,12 +1021,18 @@
       const viewport = document.getElementById('viewport');
       const world = document.getElementById('world');
       const nodesLayer = document.getElementById('nodes-layer');
+      const textsLayer = document.getElementById('texts-layer');
+      const drawingsGroup = document.getElementById('drawings-group');
+      const tempDrawing = document.getElementById('temp-drawing');
+      const drawingControls = document.getElementById('drawing-controls');
+      const drawingSwatches = document.getElementById('drawing-swatches');
       const edgesGroup = document.getElementById('edges-group');
       const tempEdge = document.getElementById('temp-edge');
       const zoomLabel = document.getElementById('zoom-label');
       const saveStatus = document.getElementById('save-status');
       const hintText = document.getElementById('hint-text');
       const btnConnectMode = document.getElementById('btn-connect-mode');
+      const btnDrawMode = document.getElementById('btn-draw-mode');
       const btnBack = document.getElementById('btn-back');
       const breadcrumbsEl = document.getElementById('breadcrumbs');
       const toastEl = document.getElementById('toast');
@@ -896,6 +1089,8 @@
             req.onsuccess = () => {
               if (req.result && Array.isArray(req.result.nodes)) {
                 state = req.result;
+                if (!Array.isArray(state.texts)) state.texts = [];
+                if (!Array.isArray(state.drawings)) state.drawings = [];
                 if (softenExistingColors(state.nodes)) {
                   saveState();
                 }
@@ -972,8 +1167,12 @@
       // --- Навигация по вложенным папкам ---
       function enterFolder(folderId) {
         if (connectMode) toggleConnectMode(false);
+        if (drawMode) toggleDrawMode(false);
         inlineEditing = null;
+        editingTextNoteId = null;
         selectedNodeId = null;
+        selectedTextId = null;
+        selectedDrawingId = null;
         state.currentFolderId = folderId;
         renderAll();
         saveState();
@@ -1026,7 +1225,7 @@
 
       // --- Прямое редактирование названия или подписи по двойному клику ---
       function startInlineEdit(nodeId, field) {
-        if (connectMode) return;
+        if (connectMode || drawMode) return;
         inlineEditing = { nodeId, field };
         selectedNodeId = nodeId;
         renderNodes();
@@ -1050,12 +1249,308 @@
         renderNodes();
       }
 
-      // --- Отрисовка папок и стрелок текущего уровня ---
+      // --- Произвольные текстовые заметки на поле ---
+      function createTextNoteAt(worldX, worldY) {
+        if (connectMode) toggleConnectMode(false);
+        if (drawMode) toggleDrawMode(false);
+        const newNote = {
+          id: 'txt_' + Date.now(),
+          parentId: state.currentFolderId,
+          x: worldX,
+          y: worldY,
+          text: 'Заметка',
+          color: COLORS[0]
+        };
+        state.texts.push(newNote);
+        selectedNodeId = null;
+        selectedDrawingId = null;
+        selectedTextId = newNote.id;
+        editingTextNoteId = newNote.id;
+        renderAll();
+        saveState();
+      }
+
+      function finishTextNoteEdit(noteId, rawValue, shouldSave) {
+        if (editingTextNoteId !== noteId) return;
+        editingTextNoteId = null;
+
+        if (shouldSave) {
+          const trimmed = rawValue.trim();
+          if (!trimmed) {
+            state.texts = state.texts.filter(t => t.id !== noteId);
+            if (selectedTextId === noteId) selectedTextId = null;
+          } else {
+            const note = state.texts.find(t => t.id === noteId);
+            if (note) note.text = trimmed;
+          }
+          saveState();
+        }
+        renderTexts();
+      }
+
+      function renderTexts() {
+        textsLayer.innerHTML = '';
+        if (!Array.isArray(state.texts)) state.texts = [];
+        const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
+
+        visibleTexts.forEach(note => {
+          const isEditing = editingTextNoteId === note.id;
+          const el = document.createElement('div');
+          el.className = 'text-note' + (note.id === selectedTextId ? ' selected' : '');
+          el.style.left = `${note.x}px`;
+          el.style.top = `${note.y}px`;
+          el.style.setProperty('--note-color', note.color || COLORS[0]);
+
+          el.innerHTML = `
+            <div class="text-note-actions">
+              <button class="node-btn color-note-btn" title="Сменить цвет рамки">🎨</button>
+              <button class="node-btn delete delete-note-btn" title="Удалить текст">✕</button>
+            </div>
+            ${isEditing
+              ? `<textarea class="inline-note-input" placeholder="Введите текст..."></textarea>`
+              : `<div class="text-note-content" title="Двойной клик, чтобы изменить текст"></div>`
+            }
+          `;
+
+          el.querySelector('.color-note-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = COLORS.indexOf(note.color || COLORS[0]);
+            note.color = COLORS[(idx + 1) % COLORS.length];
+            renderTexts();
+            saveState();
+          });
+
+          el.querySelector('.delete-note-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.texts = state.texts.filter(t => t.id !== note.id);
+            if (selectedTextId === note.id) selectedTextId = null;
+            renderTexts();
+            saveState();
+            showToast('Текст удалён');
+          });
+
+          if (isEditing) {
+            const textarea = el.querySelector('.inline-note-input');
+            textarea.value = note.text;
+            textarea.addEventListener('pointerdown', (e) => e.stopPropagation());
+            textarea.addEventListener('dblclick', (e) => e.stopPropagation());
+            textarea.addEventListener('keydown', (e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                finishTextNoteEdit(note.id, textarea.value, true);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                finishTextNoteEdit(note.id, note.text, false);
+              }
+            });
+            textarea.addEventListener('blur', () => {
+              finishTextNoteEdit(note.id, textarea.value, true);
+            });
+            setTimeout(() => {
+              textarea.focus();
+              textarea.select();
+            }, 0);
+          } else {
+            const contentEl = el.querySelector('.text-note-content');
+            contentEl.textContent = note.text;
+            contentEl.addEventListener('dblclick', (e) => {
+              if (drawMode || connectMode) return;
+              e.stopPropagation();
+              editingTextNoteId = note.id;
+              selectedTextId = note.id;
+              renderTexts();
+            });
+          }
+
+          el.addEventListener('pointerdown', (e) => {
+            if (drawMode) return;
+            if (e.target.closest('.node-btn') || e.target.closest('textarea')) return;
+            e.stopPropagation();
+
+            selectedNodeId = null;
+            selectedDrawingId = null;
+            selectedTextId = note.id;
+            updateDrawingControls();
+
+            draggingText = note;
+            hasMovedText = false;
+            textDragStartScreen = { x: e.clientX, y: e.clientY };
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            textDragOffset.x = worldPos.x - note.x;
+            textDragOffset.y = worldPos.y - note.y;
+            el.setPointerCapture(e.pointerId);
+            if (!editingTextNoteId) {
+              renderNodes();
+              renderDrawings();
+              renderTexts();
+            }
+          });
+
+          el.addEventListener('pointermove', (e) => {
+            if (!draggingText || draggingText.id !== note.id) return;
+            const moveDist = Math.hypot(e.clientX - textDragStartScreen.x, e.clientY - textDragStartScreen.y);
+            if (!hasMovedText && moveDist < 4) return;
+            hasMovedText = true;
+
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            note.x = worldPos.x - textDragOffset.x;
+            note.y = worldPos.y - textDragOffset.y;
+            el.style.left = `${note.x}px`;
+            el.style.top = `${note.y}px`;
+          });
+
+          el.addEventListener('pointerup', () => {
+            if (draggingText && draggingText.id === note.id) {
+              draggingText = null;
+              if (hasMovedText) saveState();
+            }
+          });
+
+          textsLayer.appendChild(el);
+        });
+      }
+
+      // --- Маркер (рисование и обводки в любом месте с возможностью перетаскивания) ---
+      function pointsToSvgPath(points) {
+        if (!points || points.length === 0) return '';
+        if (points.length === 1) {
+          return `M ${points[0].x} ${points[0].y} L ${points[0].x + 0.5} ${points[0].y + 0.5}`;
+        }
+        return points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+      }
+
+      function toggleDrawMode(forceState = null) {
+        drawMode = forceState !== null ? forceState : !drawMode;
+        if (drawMode && connectMode) toggleConnectMode(false);
+        isDrawingStroke = false;
+        currentStrokePoints = [];
+        tempDrawing.style.display = 'none';
+        btnDrawMode.classList.toggle('btn-active', drawMode);
+        viewport.classList.toggle('drawing-cursor', drawMode);
+        updateDrawingControls();
+        hintText.textContent = drawMode
+          ? 'Зажмите кнопку мыши или палец и обводите на поле'
+          : 'Двойной клик: по папке — войти, по тексту — изменить';
+      }
+
+      function initDrawingSwatches() {
+        drawingSwatches.innerHTML = '';
+        COLORS.forEach(color => {
+          const sw = document.createElement('div');
+          sw.className = 'mini-swatch';
+          sw.style.backgroundColor = color;
+          sw.addEventListener('click', () => {
+            activeMarkerColor = color;
+            if (selectedDrawingId) {
+              const dr = state.drawings.find(d => d.id === selectedDrawingId);
+              if (dr) {
+                dr.color = color;
+                renderDrawings();
+                saveState();
+              }
+            }
+          });
+          drawingSwatches.appendChild(sw);
+        });
+      }
+
+      function updateDrawingControls() {
+        const show = Boolean(selectedDrawingId) || drawMode;
+        drawingControls.classList.toggle('open', show);
+        document.getElementById('btn-delete-drawing').style.display = selectedDrawingId ? 'inline-flex' : 'none';
+      }
+
+      document.getElementById('btn-delete-drawing').addEventListener('click', () => {
+        if (!selectedDrawingId) return;
+        state.drawings = state.drawings.filter(d => d.id !== selectedDrawingId);
+        selectedDrawingId = null;
+        updateDrawingControls();
+        renderDrawings();
+        saveState();
+        showToast('Линия маркера удалена');
+      });
+
+      function renderDrawings() {
+        drawingsGroup.innerHTML = '';
+        if (!Array.isArray(state.drawings)) state.drawings = [];
+        const visibleDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
+
+        visibleDrawings.forEach(dr => {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('class', 'drawing-group' + (dr.id === selectedDrawingId ? ' selected' : ''));
+          const ox = dr.x || 0;
+          const oy = dr.y || 0;
+          g.setAttribute('transform', `translate(${ox}, ${oy})`);
+
+          const dStr = pointsToSvgPath(dr.points);
+
+          const hitPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          hitPath.setAttribute('d', dStr);
+          hitPath.setAttribute('class', 'drawing-hit-area');
+
+          const visiblePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          visiblePath.setAttribute('d', dStr);
+          visiblePath.setAttribute('class', 'drawing-stroke');
+          visiblePath.setAttribute('stroke', dr.color || COLORS[2]);
+
+          g.appendChild(hitPath);
+          g.appendChild(visiblePath);
+
+          g.addEventListener('pointerdown', (e) => {
+            if (drawMode) return;
+            e.stopPropagation();
+
+            selectedNodeId = null;
+            selectedTextId = null;
+            selectedDrawingId = dr.id;
+            updateDrawingControls();
+
+            draggingDrawing = dr;
+            hasMovedDrawing = false;
+            drawingDragStartScreen = { x: e.clientX, y: e.clientY };
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            drawingDragOffset.x = worldPos.x - (dr.x || 0);
+            drawingDragOffset.y = worldPos.y - (dr.y || 0);
+            g.setPointerCapture(e.pointerId);
+
+            renderNodes();
+            renderTexts();
+            renderDrawings();
+          });
+
+          g.addEventListener('pointermove', (e) => {
+            if (!draggingDrawing || draggingDrawing.id !== dr.id) return;
+            const moveDist = Math.hypot(e.clientX - drawingDragStartScreen.x, e.clientY - drawingDragStartScreen.y);
+            if (!hasMovedDrawing && moveDist < 4) return;
+            hasMovedDrawing = true;
+
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            dr.x = worldPos.x - drawingDragOffset.x;
+            dr.y = worldPos.y - drawingDragOffset.y;
+            g.setAttribute('transform', `translate(${dr.x}, ${dr.y})`);
+          });
+
+          g.addEventListener('pointerup', () => {
+            if (draggingDrawing && draggingDrawing.id === dr.id) {
+              draggingDrawing = null;
+              if (hasMovedDrawing) saveState();
+            }
+          });
+
+          drawingsGroup.appendChild(g);
+        });
+      }
+
+      // --- Отрисовка папок, текстов, рисунков и стрелок текущего уровня ---
       function renderAll() {
         renderBreadcrumbs();
+        renderDrawings();
+        renderTexts();
         renderNodes();
         renderEdges();
         updateCameraTransform();
+        updateDrawingControls();
       }
 
       function renderNodes() {
@@ -1129,7 +1624,7 @@
             const titleEl = el.querySelector('.folder-title');
             titleEl.textContent = node.title;
             titleEl.addEventListener('pointerdown', (e) => {
-              if (connectMode) return;
+              if (connectMode || drawMode) return;
               e.stopPropagation();
             });
             titleEl.addEventListener('dblclick', (e) => {
@@ -1165,7 +1660,7 @@
             const captionEl = el.querySelector('.folder-caption');
             captionEl.textContent = node.desc || '+ добавить подпись';
             captionEl.addEventListener('pointerdown', (e) => {
-              if (connectMode) return;
+              if (connectMode || drawMode) return;
               e.stopPropagation();
             });
             captionEl.addEventListener('dblclick', (e) => {
@@ -1196,6 +1691,7 @@
 
           // Перетаскивание папки (только при нажатии на корпус папки, не на текст)
           el.addEventListener('pointerdown', (e) => {
+            if (drawMode) return;
             if (
               e.target.closest('.node-btn') ||
               e.target.closest('.folder-title') ||
@@ -1212,7 +1708,11 @@
               return;
             }
 
+            selectedTextId = null;
+            selectedDrawingId = null;
             selectedNodeId = node.id;
+            updateDrawingControls();
+
             draggingNode = node;
             hasMovedNode = false;
             dragStartScreen = { x: e.clientX, y: e.clientY };
@@ -1221,6 +1721,8 @@
             dragOffset.y = worldPos.y - node.y;
             el.setPointerCapture(e.pointerId);
             if (!inlineEditing) {
+              renderTexts();
+              renderDrawings();
               renderNodes();
             }
           });
@@ -1248,6 +1750,7 @@
 
           // Двойной клик по свободной области папки (не по названию и не по подписи) — вход внутрь неё
           el.addEventListener('dblclick', (e) => {
+            if (drawMode) return;
             if (e.target.closest('.folder-title') || e.target.closest('.folder-caption') || e.target.closest('input') || e.target.closest('textarea')) {
               return;
             }
@@ -1333,6 +1836,8 @@
 
         state.nodes = state.nodes.filter(n => !idsToDelete.has(n.id));
         state.edges = state.edges.filter(e => !idsToDelete.has(e.from) && !idsToDelete.has(e.to));
+        state.texts = state.texts.filter(t => !t.parentId || !idsToDelete.has(t.parentId));
+        state.drawings = state.drawings.filter(d => !d.parentId || !idsToDelete.has(d.parentId));
         if (idsToDelete.has(selectedNodeId)) selectedNodeId = null;
 
         renderAll();
@@ -1343,6 +1848,7 @@
       // --- Режим соединения стрелками ---
       function toggleConnectMode(forceState = null) {
         connectMode = forceState !== null ? forceState : !connectMode;
+        if (connectMode && drawMode) toggleDrawMode(false);
         connectSourceId = null;
         tempEdge.style.display = 'none';
         btnConnectMode.classList.toggle('btn-active', connectMode);
@@ -1561,20 +2067,45 @@
         saveState();
       }
 
-      // --- Панорамирование и масштабирование поля ---
+      // --- Панорамирование, рисование маркером и масштабирование поля ---
       viewport.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('.folder-node') || e.target.closest('.edge-path')) return;
+        if (drawMode) {
+          const pt = screenToWorld(e.clientX, e.clientY);
+          isDrawingStroke = true;
+          currentStrokePoints = [pt];
+          tempDrawing.style.display = 'block';
+          tempDrawing.setAttribute('stroke', activeMarkerColor);
+          tempDrawing.setAttribute('d', pointsToSvgPath(currentStrokePoints));
+          return;
+        }
+
+        if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.drawing-group') || e.target.closest('.edge-path')) return;
         const cam = getCurrentCamera();
         isPanning = true;
         panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
         viewport.classList.add('grabbing');
-        if (selectedNodeId) {
+        if (selectedNodeId || selectedTextId || selectedDrawingId) {
           selectedNodeId = null;
+          selectedTextId = null;
+          selectedDrawingId = null;
+          updateDrawingControls();
           renderNodes();
+          renderTexts();
+          renderDrawings();
         }
       });
 
       window.addEventListener('pointermove', (e) => {
+        if (drawMode && isDrawingStroke) {
+          const pt = screenToWorld(e.clientX, e.clientY);
+          const last = currentStrokePoints[currentStrokePoints.length - 1];
+          if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 2) {
+            currentStrokePoints.push(pt);
+            tempDrawing.setAttribute('d', pointsToSvgPath(currentStrokePoints));
+          }
+          return;
+        }
+
         if (isPanning) {
           const cam = getCurrentCamera();
           cam.x = e.clientX - panStart.x;
@@ -1593,6 +2124,28 @@
       });
 
       window.addEventListener('pointerup', () => {
+        if (drawMode && isDrawingStroke) {
+          isDrawingStroke = false;
+          tempDrawing.style.display = 'none';
+          if (currentStrokePoints.length > 0) {
+            const newDrawing = {
+              id: 'draw_' + Date.now(),
+              parentId: state.currentFolderId,
+              x: 0,
+              y: 0,
+              points: [...currentStrokePoints],
+              color: activeMarkerColor
+            };
+            state.drawings.push(newDrawing);
+            selectedDrawingId = newDrawing.id;
+            updateDrawingControls();
+            renderDrawings();
+            saveState();
+          }
+          currentStrokePoints = [];
+          return;
+        }
+
         if (isPanning) {
           isPanning = false;
           viewport.classList.remove('grabbing');
@@ -1622,7 +2175,8 @@
 
       // Двойной клик по пустому месту — создание папки
       viewport.addEventListener('dblclick', (e) => {
-        if (e.target.closest('.folder-node')) return;
+        if (drawMode) return;
+        if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.drawing-group')) return;
         const pos = screenToWorld(e.clientX, e.clientY);
         openCreateModal(pos.x, pos.y);
       });
@@ -1634,6 +2188,14 @@
         openCreateModal(center.x + jitterX, center.y + jitterY);
       });
 
+      document.getElementById('btn-add-text').addEventListener('click', () => {
+        const center = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
+        const jitterX = (Math.random() - 0.5) * 50;
+        const jitterY = (Math.random() - 0.5) * 50;
+        createTextNoteAt(center.x + jitterX, center.y + jitterY);
+      });
+
+      btnDrawMode.addEventListener('click', () => toggleDrawMode());
       btnConnectMode.addEventListener('click', () => toggleConnectMode());
 
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
@@ -1663,6 +2225,7 @@
         if (e.key === 'Escape') {
           if (modalBackdrop.classList.contains('open')) closeModal();
           if (connectMode) toggleConnectMode(false);
+          if (drawMode) toggleDrawMode(false);
         }
         if (e.key === 'Enter' && modalBackdrop.classList.contains('open') && document.activeElement !== inputDesc) {
           saveModal();
@@ -1700,6 +2263,8 @@
             if (imported && Array.isArray(imported.nodes) && Array.isArray(imported.edges)) {
               state = imported;
               if (state.currentFolderId === undefined) state.currentFolderId = null;
+              if (!Array.isArray(state.texts)) state.texts = [];
+              if (!Array.isArray(state.drawings)) state.drawings = [];
               softenExistingColors(state.nodes);
               renderAll();
               await saveState();
@@ -1720,6 +2285,7 @@
         const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
         applyTheme(savedTheme);
         initPalette();
+        initDrawingSwatches();
 
         const hasData = await loadState();
         if (!hasData) {
