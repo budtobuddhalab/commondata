@@ -78,6 +78,21 @@
       cursor: crosshair;
     }
 
+    #viewport.selecting-cursor {
+      cursor: crosshair;
+    }
+
+    /* Рамка группового выделения */
+    #selection-marquee {
+      position: fixed;
+      border: 1.5px dashed var(--accent);
+      background: rgba(59, 130, 246, 0.14);
+      pointer-events: none;
+      display: none;
+      z-index: 85;
+      border-radius: 4px;
+    }
+
     #world {
       position: absolute;
       top: 0;
@@ -184,6 +199,29 @@
     }
 
     #drawing-controls.open {
+      display: flex;
+    }
+
+    /* Плавающая панель группового выделения */
+    #group-selection-controls {
+      position: fixed;
+      bottom: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+      z-index: 125;
+      white-space: nowrap;
+    }
+
+    #group-selection-controls.open {
       display: flex;
     }
 
@@ -544,12 +582,17 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: background 0.15s, border-color 0.15s;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
       white-space: nowrap;
     }
 
-    .btn:hover {
+    .btn:hover:not(:disabled) {
       background: var(--btn-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
     }
 
     .btn-primary {
@@ -558,7 +601,7 @@
       color: #ffffff;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--accent-hover);
     }
 
@@ -812,8 +855,18 @@
       <button class="btn" id="btn-draw-mode" title="Рисовать маркером или обводить в любом месте">
         <span>🖍 Маркер</span>
       </button>
+      <button class="btn" id="btn-select-mode" title="Выделить группу объектов рамкой (или зажмите Shift на поле)">
+        <span>⬚ Выделить</span>
+      </button>
       <button class="btn" id="btn-connect-mode" title="Соединить две папки стрелкой">
         <span>↗ Связать</span>
+      </button>
+      <div class="divider"></div>
+      <button class="btn" id="btn-undo" title="Отменить действие (до 10 шагов, Ctrl+Z)" disabled>
+        <span>↩</span>
+      </button>
+      <button class="btn" id="btn-redo" title="Повторить действие (Ctrl+Y)" disabled>
+        <span>↪</span>
       </button>
       <div class="divider"></div>
       <button class="btn" id="btn-theme" title="Переключить светлую / тёмную тему">
@@ -836,14 +889,25 @@
   <div id="drawing-controls">
     <span style="font-size:12px; color:var(--text-muted);">Цвет:</span>
     <div id="drawing-swatches" style="display:flex; gap:5px;"></div>
-    <div class="divider"></div>
+    <div class="divider" id="drawing-undo-divider" style="display:none;"></div>
+    <button class="btn" id="btn-undo-drawing" style="padding:4px 9px; display:none;" title="Удалить последнюю нарисованную линию на этом уровне">↩ Отменить</button>
+    <div class="divider" id="drawing-del-divider" style="display:none;"></div>
     <button class="btn" id="btn-delete-drawing" style="padding:4px 9px; color:var(--danger);">✕ Удалить</button>
+  </div>
+
+  <!-- Плавающая панель действий для группового выделения -->
+  <div id="group-selection-controls">
+    <span id="group-selection-count" style="font-size:12px; font-weight:600; color:var(--text-main);">Выбрано: 0</span>
+    <div class="divider"></div>
+    <button class="btn" id="btn-delete-selected-group" style="padding:4px 9px; color:var(--danger);">✕ Удалить выбранное</button>
+    <button class="btn" id="btn-clear-selection" style="padding:4px 9px;">Снять</button>
   </div>
 
   <div id="toast">Сохранено</div>
 
   <!-- Бесконечное поле -->
   <div id="viewport">
+    <div id="selection-marquee"></div>
     <div id="world">
       <svg id="edges-layer">
         <defs>
@@ -877,7 +941,8 @@
       <button class="zoom-btn" id="btn-zoom-out" title="Отдалить">−</button>
       <span id="zoom-label">100%</span>
       <button class="zoom-btn" id="btn-zoom-in" title="Приблизить">+</button>
-      <button class="zoom-btn" id="btn-zoom-reset" title="Центрировать" style="font-size:12px; margin-left:4px;">⌂</button>
+      <button class="zoom-btn" id="btn-fit-all" title="Вместить все объекты на экран" style="font-size:13px; margin-left:4px;">⤢</button>
+      <button class="zoom-btn" id="btn-zoom-reset" title="Центрировать (100%)" style="font-size:12px; margin-left:2px;">⌂</button>
     </div>
   </div>
 
@@ -928,6 +993,7 @@
       const DB_VERSION = 1;
       const STORE_NAME = 'workspace';
       const THEME_KEY = 'infinite_folders_theme';
+      const MAX_HISTORY = 10;
 
       const COLORS = [
         '#5b7fa6', // Приглушённый сине-стальной
@@ -976,6 +1042,11 @@
         drawings: []  // { id, parentId, x, y, points: [{x, y}], color }
       };
 
+      // Стек истории действий (до MAX_HISTORY шагов)
+      let undoStack = [];
+      let redoStack = [];
+      let pendingDragSnapshot = null;
+
       // Взаимодействие с холстом
       let isPanning = false;
       let panStart = { x: 0, y: 0 };
@@ -995,6 +1066,16 @@
       let drawingDragStartScreen = { x: 0, y: 0 };
       let hasMovedDrawing = false;
 
+      // Синхронное групповое перетаскивание
+      let groupDragStartWorld = { x: 0, y: 0 };
+      let groupDragOrigins = null; // { nodes: Map, texts: Map, drawings: Map }
+
+      // Режим группового выделения рамкой
+      let selectMode = false;
+      let isMarqueeSelecting = false;
+      let marqueeStartScreen = { x: 0, y: 0 };
+      let marqueeAdditive = false;
+
       // Режим рисования маркером
       let drawMode = false;
       let isDrawingStroke = false;
@@ -1003,9 +1084,11 @@
 
       let connectMode = false;
       let connectSourceId = null;
-      let selectedNodeId = null;
-      let selectedTextId = null;
-      let selectedDrawingId = null;
+
+      // Множественное и одиночное выделение
+      let selectedNodeIds = new Set();
+      let selectedTextIds = new Set();
+      let selectedDrawingIds = new Set();
 
       // Состояние быстрого редактирования текста прямо на карте
       let inlineEditing = null; // { nodeId, field: 'title' | 'desc' }
@@ -1019,6 +1102,7 @@
 
       // DOM элементы
       const viewport = document.getElementById('viewport');
+      const selectionMarquee = document.getElementById('selection-marquee');
       const world = document.getElementById('world');
       const nodesLayer = document.getElementById('nodes-layer');
       const textsLayer = document.getElementById('texts-layer');
@@ -1026,6 +1110,11 @@
       const tempDrawing = document.getElementById('temp-drawing');
       const drawingControls = document.getElementById('drawing-controls');
       const drawingSwatches = document.getElementById('drawing-swatches');
+      const btnUndoDrawing = document.getElementById('btn-undo-drawing');
+      const drawingUndoDivider = document.getElementById('drawing-undo-divider');
+      const drawingDelDivider = document.getElementById('drawing-del-divider');
+      const groupSelectionControls = document.getElementById('group-selection-controls');
+      const groupSelectionCount = document.getElementById('group-selection-count');
       const edgesGroup = document.getElementById('edges-group');
       const tempEdge = document.getElementById('temp-edge');
       const zoomLabel = document.getElementById('zoom-label');
@@ -1033,6 +1122,9 @@
       const hintText = document.getElementById('hint-text');
       const btnConnectMode = document.getElementById('btn-connect-mode');
       const btnDrawMode = document.getElementById('btn-draw-mode');
+      const btnSelectMode = document.getElementById('btn-select-mode');
+      const btnUndo = document.getElementById('btn-undo');
+      const btnRedo = document.getElementById('btn-redo');
       const btnBack = document.getElementById('btn-back');
       const breadcrumbsEl = document.getElementById('breadcrumbs');
       const toastEl = document.getElementById('toast');
@@ -1050,6 +1142,314 @@
       const colorPalette = document.getElementById('color-palette');
       const modalFileList = document.getElementById('modal-file-list');
       const attachFileInput = document.getElementById('attach-file-input');
+
+      // --- Вспомогательные функции выделения ---
+      function getTotalSelectedCount() {
+        return selectedNodeIds.size + selectedTextIds.size + selectedDrawingIds.size;
+      }
+
+      function clearAllSelections() {
+        selectedNodeIds.clear();
+        selectedTextIds.clear();
+        selectedDrawingIds.clear();
+      }
+
+      function selectSingleNode(id) {
+        clearAllSelections();
+        if (id) selectedNodeIds.add(id);
+      }
+
+      function selectSingleText(id) {
+        clearAllSelections();
+        if (id) selectedTextIds.add(id);
+      }
+
+      function selectSingleDrawing(id) {
+        clearAllSelections();
+        if (id) selectedDrawingIds.add(id);
+      }
+
+      function getSingleSelectedDrawingId() {
+        if (selectedDrawingIds.size === 1 && selectedNodeIds.size === 0 && selectedTextIds.size === 0) {
+          return Array.from(selectedDrawingIds)[0];
+        }
+        return null;
+      }
+
+      function captureGroupDragOrigins(startWorldPos) {
+        groupDragStartWorld = { x: startWorldPos.x, y: startWorldPos.y };
+        groupDragOrigins = {
+          nodes: new Map(),
+          texts: new Map(),
+          drawings: new Map()
+        };
+        selectedNodeIds.forEach(id => {
+          const n = state.nodes.find(item => item.id === id);
+          if (n) groupDragOrigins.nodes.set(id, { x: n.x, y: n.y });
+        });
+        selectedTextIds.forEach(id => {
+          const t = state.texts.find(item => item.id === id);
+          if (t) groupDragOrigins.texts.set(id, { x: t.x, y: t.y });
+        });
+        selectedDrawingIds.forEach(id => {
+          const d = state.drawings.find(item => item.id === id);
+          if (d) groupDragOrigins.drawings.set(id, { x: d.x || 0, y: d.y || 0 });
+        });
+      }
+
+      function applyGroupDragDelta(dx, dy) {
+        if (!groupDragOrigins) return;
+        let nodesChanged = false;
+
+        groupDragOrigins.nodes.forEach((orig, id) => {
+          const n = state.nodes.find(item => item.id === id);
+          if (n) {
+            n.x = orig.x + dx;
+            n.y = orig.y + dy;
+            const el = nodesLayer.querySelector(`.folder-node[data-id="${id}"]`);
+            if (el) {
+              el.style.left = `${n.x}px`;
+              el.style.top = `${n.y}px`;
+            }
+            nodesChanged = true;
+          }
+        });
+
+        groupDragOrigins.texts.forEach((orig, id) => {
+          const t = state.texts.find(item => item.id === id);
+          if (t) {
+            t.x = orig.x + dx;
+            t.y = orig.y + dy;
+            const el = textsLayer.querySelector(`.text-note[data-id="${id}"]`);
+            if (el) {
+              el.style.left = `${t.x}px`;
+              el.style.top = `${t.y}px`;
+            }
+          }
+        });
+
+        groupDragOrigins.drawings.forEach((orig, id) => {
+          const d = state.drawings.find(item => item.id === id);
+          if (d) {
+            d.x = orig.x + dx;
+            d.y = orig.y + dy;
+            const g = drawingsGroup.querySelector(`.drawing-group[data-id="${id}"]`);
+            if (g) {
+              g.setAttribute('transform', `translate(${d.x}, ${d.y})`);
+            }
+          }
+        });
+
+        if (nodesChanged) {
+          renderEdges();
+        }
+      }
+
+      function updateGroupSelectionControls() {
+        const total = getTotalSelectedCount();
+        const isGroup = total > 1 || (selectMode && total > 0);
+        groupSelectionControls.classList.toggle('open', isGroup);
+        if (isGroup) {
+          groupSelectionCount.textContent = `Выбрано: ${total}`;
+        }
+      }
+
+      document.getElementById('btn-clear-selection').addEventListener('click', () => {
+        clearAllSelections();
+        updateDrawingControls();
+        updateGroupSelectionControls();
+        renderNodes();
+        renderTexts();
+        renderDrawings();
+      });
+
+      document.getElementById('btn-delete-selected-group').addEventListener('click', () => {
+        const total = getTotalSelectedCount();
+        if (total === 0) return;
+
+        pushHistory();
+
+        if (selectedNodeIds.size > 0) {
+          const idsToDelete = new Set(selectedNodeIds);
+          let added = true;
+          while (added) {
+            added = false;
+            state.nodes.forEach(n => {
+              if (n.parentId && idsToDelete.has(n.parentId) && !idsToDelete.has(n.id)) {
+                idsToDelete.add(n.id);
+                added = true;
+              }
+            });
+          }
+          state.nodes = state.nodes.filter(n => !idsToDelete.has(n.id));
+          state.edges = state.edges.filter(e => !idsToDelete.has(e.from) && !idsToDelete.has(e.to));
+          state.texts = state.texts.filter(t => !t.parentId || !idsToDelete.has(t.parentId));
+          state.drawings = state.drawings.filter(d => !d.parentId || !idsToDelete.has(d.parentId));
+        }
+
+        if (selectedTextIds.size > 0) {
+          state.texts = state.texts.filter(t => !selectedTextIds.has(t.id));
+        }
+
+        if (selectedDrawingIds.size > 0) {
+          state.drawings = state.drawings.filter(d => !selectedDrawingIds.has(d.id));
+        }
+
+        clearAllSelections();
+        renderAll();
+        saveState();
+        showToast(`Удалено объектов: ${total}`);
+      });
+
+      // --- Режим группового выделения рамкой («⬚ Выделить») ---
+      function toggleSelectMode(forceState = null) {
+        selectMode = forceState !== null ? forceState : !selectMode;
+        if (selectMode) {
+          if (drawMode) toggleDrawMode(false);
+          if (connectMode) toggleConnectMode(false);
+        }
+        isMarqueeSelecting = false;
+        selectionMarquee.style.display = 'none';
+        btnSelectMode.classList.toggle('btn-active', selectMode);
+        viewport.classList.toggle('selecting-cursor', selectMode);
+        updateGroupSelectionControls();
+        hintText.textContent = selectMode
+          ? 'Обведите рамкой нужные папки, заметки и линии (Shift/Ctrl + клик — добавить)'
+          : 'Двойной клик: по папке — войти, по тексту — изменить';
+      }
+
+      btnSelectMode.addEventListener('click', () => toggleSelectMode());
+
+      function rectsIntersect(a, b) {
+        return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+      }
+
+      function applyMarqueeSelection(screenRect, additive) {
+        if (!additive) {
+          clearAllSelections();
+        }
+
+        const visibleNodes = state.nodes.filter(n => (n.parentId || null) === state.currentFolderId);
+        visibleNodes.forEach(node => {
+          const el = nodesLayer.querySelector(`.folder-node[data-id="${node.id}"]`);
+          if (el) {
+            const r = el.getBoundingClientRect();
+            if (rectsIntersect(screenRect, r)) {
+              selectedNodeIds.add(node.id);
+            }
+          }
+        });
+
+        const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
+        visibleTexts.forEach(note => {
+          const el = textsLayer.querySelector(`.text-note[data-id="${note.id}"]`);
+          if (el) {
+            const r = el.getBoundingClientRect();
+            if (rectsIntersect(screenRect, r)) {
+              selectedTextIds.add(note.id);
+            }
+          }
+        });
+
+        const visibleDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
+        visibleDrawings.forEach(dr => {
+          const g = drawingsGroup.querySelector(`.drawing-group[data-id="${dr.id}"]`);
+          if (g) {
+            const r = g.getBoundingClientRect();
+            if (rectsIntersect(screenRect, r)) {
+              selectedDrawingIds.add(dr.id);
+            }
+          }
+        });
+
+        updateDrawingControls();
+        updateGroupSelectionControls();
+        renderNodes();
+        renderTexts();
+        renderDrawings();
+      }
+
+      // --- История действий (Отмена / Повтор, максимум 10 шагов) ---
+      function createSnapshot() {
+        return JSON.stringify({
+          nodes: state.nodes,
+          edges: state.edges,
+          texts: state.texts,
+          drawings: state.drawings
+        });
+      }
+
+      function pushHistory(snapshotStr = null) {
+        const snap = snapshotStr !== null ? snapshotStr : createSnapshot();
+        if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
+        undoStack.push(snap);
+        if (undoStack.length > MAX_HISTORY) {
+          undoStack.shift();
+        }
+        redoStack = [];
+        updateHistoryButtons();
+      }
+
+      function updateHistoryButtons() {
+        btnUndo.disabled = undoStack.length === 0;
+        btnRedo.disabled = redoStack.length === 0;
+        btnUndo.title = undoStack.length > 0
+          ? `Отменить действие (доступно шагов: ${undoStack.length}/${MAX_HISTORY}, Ctrl+Z)`
+          : 'Отменить действие (нет доступных шагов)';
+        btnRedo.title = redoStack.length > 0
+          ? `Повторить действие (доступно шагов: ${redoStack.length}/${MAX_HISTORY}, Ctrl+Y)`
+          : 'Повторить действие (нет доступных шагов)';
+      }
+
+      function restoreFromSnapshot(snapStr) {
+        const parsed = JSON.parse(snapStr);
+        state.nodes = Array.isArray(parsed.nodes) ? parsed.nodes : [];
+        state.edges = Array.isArray(parsed.edges) ? parsed.edges : [];
+        state.texts = Array.isArray(parsed.texts) ? parsed.texts : [];
+        state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
+
+        if (state.currentFolderId && !state.nodes.some(n => n.id === state.currentFolderId)) {
+          state.currentFolderId = null;
+        }
+        Array.from(selectedNodeIds).forEach(id => {
+          if (!state.nodes.some(n => n.id === id)) selectedNodeIds.delete(id);
+        });
+        Array.from(selectedTextIds).forEach(id => {
+          if (!state.texts.some(t => t.id === id)) selectedTextIds.delete(id);
+        });
+        Array.from(selectedDrawingIds).forEach(id => {
+          if (!state.drawings.some(d => d.id === id)) selectedDrawingIds.delete(id);
+        });
+        inlineEditing = null;
+        editingTextNoteId = null;
+      }
+
+      function performUndo() {
+        if (undoStack.length === 0) return;
+        redoStack.push(createSnapshot());
+        if (redoStack.length > MAX_HISTORY) redoStack.shift();
+        const prevSnap = undoStack.pop();
+        restoreFromSnapshot(prevSnap);
+        updateHistoryButtons();
+        renderAll();
+        saveState();
+        showToast('Действие отменено');
+      }
+
+      function performRedo() {
+        if (redoStack.length === 0) return;
+        undoStack.push(createSnapshot());
+        if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        const nextSnap = redoStack.pop();
+        restoreFromSnapshot(nextSnap);
+        updateHistoryButtons();
+        renderAll();
+        saveState();
+        showToast('Действие повторено');
+      }
+
+      btnUndo.addEventListener('click', performUndo);
+      btnRedo.addEventListener('click', performRedo);
 
       // --- Работа с IndexedDB (поддерживает сотни мегабайт файлов в браузере) ---
       function openDB() {
@@ -1164,15 +1564,84 @@
         zoomLabel.textContent = `${Math.round(cam.zoom * 100)}%`;
       }
 
+      // Вместить все объекты текущего уровня на экран («⤢»)
+      function fitAllObjects() {
+        const visibleNodes = state.nodes.filter(n => (n.parentId || null) === state.currentFolderId);
+        const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
+        const visibleDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        let hasItems = false;
+
+        visibleNodes.forEach(n => {
+          hasItems = true;
+          minX = Math.min(minX, n.x - 110);
+          maxX = Math.max(maxX, n.x + 110);
+          minY = Math.min(minY, n.y - 70);
+          maxY = Math.max(maxY, n.y + 95);
+        });
+
+        visibleTexts.forEach(t => {
+          hasItems = true;
+          minX = Math.min(minX, t.x - 130);
+          maxX = Math.max(maxX, t.x + 130);
+          minY = Math.min(minY, t.y - 40);
+          maxY = Math.max(maxY, t.y + 40);
+        });
+
+        visibleDrawings.forEach(d => {
+          const ox = d.x || 0;
+          const oy = d.y || 0;
+          if (Array.isArray(d.points)) {
+            d.points.forEach(pt => {
+              hasItems = true;
+              minX = Math.min(minX, pt.x + ox - 15);
+              maxX = Math.max(maxX, pt.x + ox + 15);
+              minY = Math.min(minY, pt.y + oy - 15);
+              maxY = Math.max(maxY, pt.y + oy + 15);
+            });
+          }
+        });
+
+        const cam = getCurrentCamera();
+        if (!hasItems) {
+          cam.x = window.innerWidth / 2;
+          cam.y = window.innerHeight / 2;
+          cam.zoom = 1;
+          updateCameraTransform();
+          saveState();
+          return;
+        }
+
+        const contentW = Math.max(120, maxX - minX);
+        const contentH = Math.max(120, maxY - minY);
+        const topPad = 120;
+        const bottomPad = 90;
+        const sidePad = 60;
+
+        const availW = Math.max(200, window.innerWidth - sidePad * 2);
+        const availH = Math.max(200, window.innerHeight - topPad - bottomPad);
+
+        const targetZoom = Math.min(1.5, Math.max(0.05, Math.min(availW / contentW, availH / contentH)));
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+
+        cam.zoom = targetZoom;
+        cam.x = window.innerWidth / 2 - centerX * targetZoom;
+        cam.y = (topPad + availH / 2) - centerY * targetZoom;
+
+        updateCameraTransform();
+        saveState();
+      }
+
       // --- Навигация по вложенным папкам ---
       function enterFolder(folderId) {
         if (connectMode) toggleConnectMode(false);
         if (drawMode) toggleDrawMode(false);
+        if (selectMode) toggleSelectMode(false);
         inlineEditing = null;
         editingTextNoteId = null;
-        selectedNodeId = null;
-        selectedTextId = null;
-        selectedDrawingId = null;
+        clearAllSelections();
         state.currentFolderId = folderId;
         renderAll();
         saveState();
@@ -1227,7 +1696,8 @@
       function startInlineEdit(nodeId, field) {
         if (connectMode || drawMode) return;
         inlineEditing = { nodeId, field };
-        selectedNodeId = nodeId;
+        selectSingleNode(nodeId);
+        updateGroupSelectionControls();
         renderNodes();
       }
 
@@ -1238,12 +1708,17 @@
         if (shouldSave) {
           const node = state.nodes.find(n => n.id === nodeId);
           if (node) {
-            if (field === 'title') {
-              node.title = rawValue.trim() || 'Новая папка';
-            } else if (field === 'desc') {
-              node.desc = rawValue.trim();
+            const nextVal = field === 'title' ? (rawValue.trim() || 'Новая папка') : rawValue.trim();
+            const prevVal = field === 'title' ? node.title : (node.desc || '');
+            if (nextVal !== prevVal) {
+              pushHistory();
+              if (field === 'title') {
+                node.title = nextVal;
+              } else if (field === 'desc') {
+                node.desc = nextVal;
+              }
+              saveState();
             }
-            saveState();
           }
         }
         renderNodes();
@@ -1253,6 +1728,8 @@
       function createTextNoteAt(worldX, worldY) {
         if (connectMode) toggleConnectMode(false);
         if (drawMode) toggleDrawMode(false);
+        if (selectMode) toggleSelectMode(false);
+        pushHistory();
         const newNote = {
           id: 'txt_' + Date.now(),
           parentId: state.currentFolderId,
@@ -1262,9 +1739,7 @@
           color: COLORS[0]
         };
         state.texts.push(newNote);
-        selectedNodeId = null;
-        selectedDrawingId = null;
-        selectedTextId = newNote.id;
+        selectSingleText(newNote.id);
         editingTextNoteId = newNote.id;
         renderAll();
         saveState();
@@ -1276,14 +1751,20 @@
 
         if (shouldSave) {
           const trimmed = rawValue.trim();
+          const note = state.texts.find(t => t.id === noteId);
           if (!trimmed) {
-            state.texts = state.texts.filter(t => t.id !== noteId);
-            if (selectedTextId === noteId) selectedTextId = null;
-          } else {
-            const note = state.texts.find(t => t.id === noteId);
-            if (note) note.text = trimmed;
+            if (note) {
+              pushHistory();
+              state.texts = state.texts.filter(t => t.id !== noteId);
+              selectedTextIds.delete(noteId);
+              updateGroupSelectionControls();
+              saveState();
+            }
+          } else if (note && note.text !== trimmed) {
+            pushHistory();
+            note.text = trimmed;
+            saveState();
           }
-          saveState();
         }
         renderTexts();
       }
@@ -1296,10 +1777,11 @@
         visibleTexts.forEach(note => {
           const isEditing = editingTextNoteId === note.id;
           const el = document.createElement('div');
-          el.className = 'text-note' + (note.id === selectedTextId ? ' selected' : '');
+          el.className = 'text-note' + (selectedTextIds.has(note.id) ? ' selected' : '');
           el.style.left = `${note.x}px`;
           el.style.top = `${note.y}px`;
           el.style.setProperty('--note-color', note.color || COLORS[0]);
+          el.dataset.id = note.id;
 
           el.innerHTML = `
             <div class="text-note-actions">
@@ -1314,6 +1796,7 @@
 
           el.querySelector('.color-note-btn').addEventListener('click', (e) => {
             e.stopPropagation();
+            pushHistory();
             const idx = COLORS.indexOf(note.color || COLORS[0]);
             note.color = COLORS[(idx + 1) % COLORS.length];
             renderTexts();
@@ -1322,8 +1805,10 @@
 
           el.querySelector('.delete-note-btn').addEventListener('click', (e) => {
             e.stopPropagation();
+            pushHistory();
             state.texts = state.texts.filter(t => t.id !== note.id);
-            if (selectedTextId === note.id) selectedTextId = null;
+            selectedTextIds.delete(note.id);
+            updateGroupSelectionControls();
             renderTexts();
             saveState();
             showToast('Текст удалён');
@@ -1358,7 +1843,8 @@
               if (drawMode || connectMode) return;
               e.stopPropagation();
               editingTextNoteId = note.id;
-              selectedTextId = note.id;
+              selectSingleText(note.id);
+              updateGroupSelectionControls();
               renderTexts();
             });
           }
@@ -1368,17 +1854,35 @@
             if (e.target.closest('.node-btn') || e.target.closest('textarea')) return;
             e.stopPropagation();
 
-            selectedNodeId = null;
-            selectedDrawingId = null;
-            selectedTextId = note.id;
+            const isMultiModifier = e.shiftKey || e.ctrlKey || e.metaKey;
+            if (isMultiModifier) {
+              if (selectedTextIds.has(note.id)) {
+                selectedTextIds.delete(note.id);
+              } else {
+                selectedTextIds.add(note.id);
+              }
+              updateDrawingControls();
+              updateGroupSelectionControls();
+              renderNodes();
+              renderDrawings();
+              renderTexts();
+              return;
+            }
+
+            if (!selectedTextIds.has(note.id)) {
+              selectSingleText(note.id);
+            }
             updateDrawingControls();
+            updateGroupSelectionControls();
 
             draggingText = note;
             hasMovedText = false;
+            pendingDragSnapshot = createSnapshot();
             textDragStartScreen = { x: e.clientX, y: e.clientY };
             const worldPos = screenToWorld(e.clientX, e.clientY);
             textDragOffset.x = worldPos.x - note.x;
             textDragOffset.y = worldPos.y - note.y;
+            captureGroupDragOrigins(worldPos);
             el.setPointerCapture(e.pointerId);
             if (!editingTextNoteId) {
               renderNodes();
@@ -1394,16 +1898,25 @@
             hasMovedText = true;
 
             const worldPos = screenToWorld(e.clientX, e.clientY);
-            note.x = worldPos.x - textDragOffset.x;
-            note.y = worldPos.y - textDragOffset.y;
-            el.style.left = `${note.x}px`;
-            el.style.top = `${note.y}px`;
+            if (getTotalSelectedCount() > 1 && groupDragOrigins) {
+              applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
+            } else {
+              note.x = worldPos.x - textDragOffset.x;
+              note.y = worldPos.y - textDragOffset.y;
+              el.style.left = `${note.x}px`;
+              el.style.top = `${note.y}px`;
+            }
           });
 
           el.addEventListener('pointerup', () => {
             if (draggingText && draggingText.id === note.id) {
               draggingText = null;
-              if (hasMovedText) saveState();
+              groupDragOrigins = null;
+              if (hasMovedText) {
+                if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
+                saveState();
+              }
+              pendingDragSnapshot = null;
             }
           });
 
@@ -1422,7 +1935,10 @@
 
       function toggleDrawMode(forceState = null) {
         drawMode = forceState !== null ? forceState : !drawMode;
-        if (drawMode && connectMode) toggleConnectMode(false);
+        if (drawMode) {
+          if (connectMode) toggleConnectMode(false);
+          if (selectMode) toggleSelectMode(false);
+        }
         isDrawingStroke = false;
         currentStrokePoints = [];
         tempDrawing.style.display = 'none';
@@ -1430,7 +1946,7 @@
         viewport.classList.toggle('drawing-cursor', drawMode);
         updateDrawingControls();
         hintText.textContent = drawMode
-          ? 'Зажмите кнопку мыши или палец и обводите на поле'
+          ? 'Ведите по полю для рисования или нажмите на линию, чтобы перетащить/удалить'
           : 'Двойной клик: по папке — войти, по тексту — изменить';
       }
 
@@ -1442,9 +1958,11 @@
           sw.style.backgroundColor = color;
           sw.addEventListener('click', () => {
             activeMarkerColor = color;
-            if (selectedDrawingId) {
-              const dr = state.drawings.find(d => d.id === selectedDrawingId);
-              if (dr) {
+            const singleId = getSingleSelectedDrawingId();
+            if (singleId) {
+              const dr = state.drawings.find(d => d.id === singleId);
+              if (dr && dr.color !== color) {
+                pushHistory();
                 dr.color = color;
                 renderDrawings();
                 saveState();
@@ -1456,16 +1974,44 @@
       }
 
       function updateDrawingControls() {
-        const show = Boolean(selectedDrawingId) || drawMode;
+        const singleId = getSingleSelectedDrawingId();
+        const levelDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
+        const hasLevelDrawings = levelDrawings.length > 0;
+        const show = Boolean(singleId) || drawMode;
+
         drawingControls.classList.toggle('open', show);
-        document.getElementById('btn-delete-drawing').style.display = selectedDrawingId ? 'inline-flex' : 'none';
+
+        const showUndoBtn = drawMode && hasLevelDrawings;
+        btnUndoDrawing.style.display = showUndoBtn ? 'inline-flex' : 'none';
+        drawingUndoDivider.style.display = showUndoBtn ? 'block' : 'none';
+
+        const showDeleteBtn = Boolean(singleId);
+        document.getElementById('btn-delete-drawing').style.display = showDeleteBtn ? 'inline-flex' : 'none';
+        drawingDelDivider.style.display = (showUndoBtn && showDeleteBtn) ? 'block' : 'none';
       }
 
-      document.getElementById('btn-delete-drawing').addEventListener('click', () => {
-        if (!selectedDrawingId) return;
-        state.drawings = state.drawings.filter(d => d.id !== selectedDrawingId);
-        selectedDrawingId = null;
+      btnUndoDrawing.addEventListener('click', () => {
+        const levelDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
+        if (levelDrawings.length === 0) return;
+        const lastDrawing = levelDrawings[levelDrawings.length - 1];
+        pushHistory();
+        state.drawings = state.drawings.filter(d => d.id !== lastDrawing.id);
+        selectedDrawingIds.delete(lastDrawing.id);
         updateDrawingControls();
+        updateGroupSelectionControls();
+        renderDrawings();
+        saveState();
+        showToast('Последняя линия отменена');
+      });
+
+      document.getElementById('btn-delete-drawing').addEventListener('click', () => {
+        const singleId = getSingleSelectedDrawingId();
+        if (!singleId) return;
+        pushHistory();
+        state.drawings = state.drawings.filter(d => d.id !== singleId);
+        selectedDrawingIds.delete(singleId);
+        updateDrawingControls();
+        updateGroupSelectionControls();
         renderDrawings();
         saveState();
         showToast('Линия маркера удалена');
@@ -1478,7 +2024,8 @@
 
         visibleDrawings.forEach(dr => {
           const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-          g.setAttribute('class', 'drawing-group' + (dr.id === selectedDrawingId ? ' selected' : ''));
+          g.setAttribute('class', 'drawing-group' + (selectedDrawingIds.has(dr.id) ? ' selected' : ''));
+          g.dataset.id = dr.id;
           const ox = dr.x || 0;
           const oy = dr.y || 0;
           g.setAttribute('transform', `translate(${ox}, ${oy})`);
@@ -1498,20 +2045,37 @@
           g.appendChild(visiblePath);
 
           g.addEventListener('pointerdown', (e) => {
-            if (drawMode) return;
             e.stopPropagation();
 
-            selectedNodeId = null;
-            selectedTextId = null;
-            selectedDrawingId = dr.id;
+            const isMultiModifier = !drawMode && (e.shiftKey || e.ctrlKey || e.metaKey);
+            if (isMultiModifier) {
+              if (selectedDrawingIds.has(dr.id)) {
+                selectedDrawingIds.delete(dr.id);
+              } else {
+                selectedDrawingIds.add(dr.id);
+              }
+              updateDrawingControls();
+              updateGroupSelectionControls();
+              renderNodes();
+              renderTexts();
+              renderDrawings();
+              return;
+            }
+
+            if (!selectedDrawingIds.has(dr.id) || drawMode) {
+              selectSingleDrawing(dr.id);
+            }
             updateDrawingControls();
+            updateGroupSelectionControls();
 
             draggingDrawing = dr;
             hasMovedDrawing = false;
+            pendingDragSnapshot = createSnapshot();
             drawingDragStartScreen = { x: e.clientX, y: e.clientY };
             const worldPos = screenToWorld(e.clientX, e.clientY);
             drawingDragOffset.x = worldPos.x - (dr.x || 0);
             drawingDragOffset.y = worldPos.y - (dr.y || 0);
+            captureGroupDragOrigins(worldPos);
             g.setPointerCapture(e.pointerId);
 
             renderNodes();
@@ -1526,15 +2090,24 @@
             hasMovedDrawing = true;
 
             const worldPos = screenToWorld(e.clientX, e.clientY);
-            dr.x = worldPos.x - drawingDragOffset.x;
-            dr.y = worldPos.y - drawingDragOffset.y;
-            g.setAttribute('transform', `translate(${dr.x}, ${dr.y})`);
+            if (getTotalSelectedCount() > 1 && groupDragOrigins && !drawMode) {
+              applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
+            } else {
+              dr.x = worldPos.x - drawingDragOffset.x;
+              dr.y = worldPos.y - drawingDragOffset.y;
+              g.setAttribute('transform', `translate(${dr.x}, ${dr.y})`);
+            }
           });
 
           g.addEventListener('pointerup', () => {
             if (draggingDrawing && draggingDrawing.id === dr.id) {
               draggingDrawing = null;
-              if (hasMovedDrawing) saveState();
+              groupDragOrigins = null;
+              if (hasMovedDrawing) {
+                if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
+                saveState();
+              }
+              pendingDragSnapshot = null;
             }
           });
 
@@ -1551,6 +2124,7 @@
         renderEdges();
         updateCameraTransform();
         updateDrawingControls();
+        updateGroupSelectionControls();
       }
 
       function renderNodes() {
@@ -1564,7 +2138,7 @@
           const isEditingDesc = inlineEditing && inlineEditing.nodeId === node.id && inlineEditing.field === 'desc';
 
           const el = document.createElement('div');
-          el.className = 'folder-node' + (node.id === selectedNodeId ? ' selected' : '');
+          el.className = 'folder-node' + (selectedNodeIds.has(node.id) ? ' selected' : '');
           el.style.left = `${node.x}px`;
           el.style.top = `${node.y}px`;
           el.dataset.id = node.id;
@@ -1708,17 +2282,35 @@
               return;
             }
 
-            selectedTextId = null;
-            selectedDrawingId = null;
-            selectedNodeId = node.id;
+            const isMultiModifier = e.shiftKey || e.ctrlKey || e.metaKey;
+            if (isMultiModifier) {
+              if (selectedNodeIds.has(node.id)) {
+                selectedNodeIds.delete(node.id);
+              } else {
+                selectedNodeIds.add(node.id);
+              }
+              updateDrawingControls();
+              updateGroupSelectionControls();
+              renderTexts();
+              renderDrawings();
+              renderNodes();
+              return;
+            }
+
+            if (!selectedNodeIds.has(node.id)) {
+              selectSingleNode(node.id);
+            }
             updateDrawingControls();
+            updateGroupSelectionControls();
 
             draggingNode = node;
             hasMovedNode = false;
+            pendingDragSnapshot = createSnapshot();
             dragStartScreen = { x: e.clientX, y: e.clientY };
             const worldPos = screenToWorld(e.clientX, e.clientY);
             dragOffset.x = worldPos.x - node.x;
             dragOffset.y = worldPos.y - node.y;
+            captureGroupDragOrigins(worldPos);
             el.setPointerCapture(e.pointerId);
             if (!inlineEditing) {
               renderTexts();
@@ -1734,17 +2326,26 @@
             hasMovedNode = true;
 
             const worldPos = screenToWorld(e.clientX, e.clientY);
-            node.x = worldPos.x - dragOffset.x;
-            node.y = worldPos.y - dragOffset.y;
-            el.style.left = `${node.x}px`;
-            el.style.top = `${node.y}px`;
-            renderEdges();
+            if (getTotalSelectedCount() > 1 && groupDragOrigins) {
+              applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
+            } else {
+              node.x = worldPos.x - dragOffset.x;
+              node.y = worldPos.y - dragOffset.y;
+              el.style.left = `${node.x}px`;
+              el.style.top = `${node.y}px`;
+              renderEdges();
+            }
           });
 
           el.addEventListener('pointerup', () => {
             if (draggingNode && draggingNode.id === node.id) {
               draggingNode = null;
-              if (hasMovedNode) saveState();
+              groupDragOrigins = null;
+              if (hasMovedNode) {
+                if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
+                saveState();
+              }
+              pendingDragSnapshot = null;
             }
           });
 
@@ -1810,6 +2411,7 @@
 
           path.addEventListener('click', (e) => {
             e.stopPropagation();
+            pushHistory();
             state.edges = state.edges.filter(item => item.id !== edge.id);
             renderEdges();
             saveState();
@@ -1822,6 +2424,7 @@
 
       // Рекурсивное удаление папки и всего её содержимого
       function deleteNodeRecursive(targetId) {
+        pushHistory();
         const idsToDelete = new Set([targetId]);
         let added = true;
         while (added) {
@@ -1838,7 +2441,7 @@
         state.edges = state.edges.filter(e => !idsToDelete.has(e.from) && !idsToDelete.has(e.to));
         state.texts = state.texts.filter(t => !t.parentId || !idsToDelete.has(t.parentId));
         state.drawings = state.drawings.filter(d => !d.parentId || !idsToDelete.has(d.parentId));
-        if (idsToDelete.has(selectedNodeId)) selectedNodeId = null;
+        idsToDelete.forEach(id => selectedNodeIds.delete(id));
 
         renderAll();
         saveState();
@@ -1848,7 +2451,10 @@
       // --- Режим соединения стрелками ---
       function toggleConnectMode(forceState = null) {
         connectMode = forceState !== null ? forceState : !connectMode;
-        if (connectMode && drawMode) toggleDrawMode(false);
+        if (connectMode) {
+          if (drawMode) toggleDrawMode(false);
+          if (selectMode) toggleSelectMode(false);
+        }
         connectSourceId = null;
         tempEdge.style.display = 'none';
         btnConnectMode.classList.toggle('btn-active', connectMode);
@@ -1860,7 +2466,8 @@
       function startConnectingFrom(nodeId) {
         toggleConnectMode(true);
         connectSourceId = nodeId;
-        selectedNodeId = nodeId;
+        selectSingleNode(nodeId);
+        updateGroupSelectionControls();
         renderNodes();
         hintText.textContent = 'Теперь нажмите на целевую папку';
       }
@@ -1868,7 +2475,8 @@
       function handleConnectClick(targetId) {
         if (!connectSourceId) {
           connectSourceId = targetId;
-          selectedNodeId = targetId;
+          selectSingleNode(targetId);
+          updateGroupSelectionControls();
           renderNodes();
           hintText.textContent = 'Теперь нажмите на целевую папку';
           return;
@@ -1882,6 +2490,7 @@
           e => (e.parentId || null) === state.currentFolderId && e.from === connectSourceId && e.to === targetId
         );
         if (!exists) {
+          pushHistory();
           state.edges.push({
             id: 'edge_' + Date.now(),
             parentId: state.currentFolderId,
@@ -2038,6 +2647,7 @@
         const title = inputName.value.trim() || 'Новая папка';
         const desc = inputDesc.value.trim();
 
+        pushHistory();
         if (editingNodeId) {
           const node = state.nodes.find(n => n.id === editingNodeId);
           if (node) {
@@ -2059,7 +2669,7 @@
             camera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 }
           };
           state.nodes.push(newNode);
-          selectedNodeId = newNode.id;
+          selectSingleNode(newNode.id);
         }
 
         closeModal();
@@ -2067,7 +2677,7 @@
         saveState();
       }
 
-      // --- Панорамирование, рисование маркером и масштабирование поля ---
+      // --- Панорамирование, выделение рамкой, рисование маркером и масштабирование поля ---
       viewport.addEventListener('pointerdown', (e) => {
         if (drawMode) {
           const pt = screenToWorld(e.clientX, e.clientY);
@@ -2080,15 +2690,28 @@
         }
 
         if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.drawing-group') || e.target.closest('.edge-path')) return;
+
+        // Выделение рамкой при включённом режиме «⬚ Выделить» или зажатом Shift на пустом месте
+        if (selectMode || e.shiftKey) {
+          isMarqueeSelecting = true;
+          marqueeAdditive = e.shiftKey || e.ctrlKey || e.metaKey;
+          marqueeStartScreen = { x: e.clientX, y: e.clientY };
+          selectionMarquee.style.left = `${e.clientX}px`;
+          selectionMarquee.style.top = `${e.clientY}px`;
+          selectionMarquee.style.width = '0px';
+          selectionMarquee.style.height = '0px';
+          selectionMarquee.style.display = 'block';
+          return;
+        }
+
         const cam = getCurrentCamera();
         isPanning = true;
         panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
         viewport.classList.add('grabbing');
-        if (selectedNodeId || selectedTextId || selectedDrawingId) {
-          selectedNodeId = null;
-          selectedTextId = null;
-          selectedDrawingId = null;
+        if (getTotalSelectedCount() > 0) {
+          clearAllSelections();
           updateDrawingControls();
+          updateGroupSelectionControls();
           renderNodes();
           renderTexts();
           renderDrawings();
@@ -2096,6 +2719,18 @@
       });
 
       window.addEventListener('pointermove', (e) => {
+        if (isMarqueeSelecting) {
+          const left = Math.min(marqueeStartScreen.x, e.clientX);
+          const top = Math.min(marqueeStartScreen.y, e.clientY);
+          const width = Math.abs(e.clientX - marqueeStartScreen.x);
+          const height = Math.abs(e.clientY - marqueeStartScreen.y);
+          selectionMarquee.style.left = `${left}px`;
+          selectionMarquee.style.top = `${top}px`;
+          selectionMarquee.style.width = `${width}px`;
+          selectionMarquee.style.height = `${height}px`;
+          return;
+        }
+
         if (drawMode && isDrawingStroke) {
           const pt = screenToWorld(e.clientX, e.clientY);
           const last = currentStrokePoints[currentStrokePoints.length - 1];
@@ -2123,11 +2758,32 @@
         }
       });
 
-      window.addEventListener('pointerup', () => {
+      window.addEventListener('pointerup', (e) => {
+        if (isMarqueeSelecting) {
+          isMarqueeSelecting = false;
+          selectionMarquee.style.display = 'none';
+          const left = Math.min(marqueeStartScreen.x, e.clientX);
+          const top = Math.min(marqueeStartScreen.y, e.clientY);
+          const right = Math.max(marqueeStartScreen.x, e.clientX);
+          const bottom = Math.max(marqueeStartScreen.y, e.clientY);
+          if (right - left > 4 || bottom - top > 4) {
+            applyMarqueeSelection({ left, top, right, bottom }, marqueeAdditive);
+          } else if (!marqueeAdditive) {
+            clearAllSelections();
+            updateDrawingControls();
+            updateGroupSelectionControls();
+            renderNodes();
+            renderTexts();
+            renderDrawings();
+          }
+          return;
+        }
+
         if (drawMode && isDrawingStroke) {
           isDrawingStroke = false;
           tempDrawing.style.display = 'none';
           if (currentStrokePoints.length > 0) {
+            pushHistory();
             const newDrawing = {
               id: 'draw_' + Date.now(),
               parentId: state.currentFolderId,
@@ -2137,8 +2793,9 @@
               color: activeMarkerColor
             };
             state.drawings.push(newDrawing);
-            selectedDrawingId = newDrawing.id;
+            selectSingleDrawing(newDrawing.id);
             updateDrawingControls();
+            updateGroupSelectionControls();
             renderDrawings();
             saveState();
           }
@@ -2162,7 +2819,7 @@
       function applyZoom(factor, centerX, centerY) {
         const cam = getCurrentCamera();
         const prevZoom = cam.zoom;
-        const newZoom = Math.min(2.5, Math.max(0.25, prevZoom * factor));
+        const newZoom = Math.min(3.5, Math.max(0.05, prevZoom * factor));
         if (newZoom === prevZoom) return;
 
         cam.x = centerX - (centerX - cam.x) * (newZoom / prevZoom);
@@ -2175,7 +2832,7 @@
 
       // Двойной клик по пустому месту — создание папки
       viewport.addEventListener('dblclick', (e) => {
-        if (drawMode) return;
+        if (drawMode || selectMode) return;
         if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.drawing-group')) return;
         const pos = screenToWorld(e.clientX, e.clientY);
         openCreateModal(pos.x, pos.y);
@@ -2206,6 +2863,8 @@
         applyZoom(0.8, window.innerWidth / 2, window.innerHeight / 2);
       });
 
+      document.getElementById('btn-fit-all').addEventListener('click', fitAllObjects);
+
       document.getElementById('btn-zoom-reset').addEventListener('click', () => {
         const cam = getCurrentCamera();
         cam.x = window.innerWidth / 2;
@@ -2222,10 +2881,26 @@
       });
 
       window.addEventListener('keydown', (e) => {
+        const isTextInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+
+        if ((e.ctrlKey || e.metaKey) && !isTextInput && !modalBackdrop.classList.contains('open')) {
+          if (e.code === 'KeyZ' && !e.shiftKey) {
+            e.preventDefault();
+            performUndo();
+            return;
+          }
+          if ((e.code === 'KeyZ' && e.shiftKey) || e.code === 'KeyY') {
+            e.preventDefault();
+            performRedo();
+            return;
+          }
+        }
+
         if (e.key === 'Escape') {
           if (modalBackdrop.classList.contains('open')) closeModal();
           if (connectMode) toggleConnectMode(false);
           if (drawMode) toggleDrawMode(false);
+          if (selectMode) toggleSelectMode(false);
         }
         if (e.key === 'Enter' && modalBackdrop.classList.contains('open') && document.activeElement !== inputDesc) {
           saveModal();
@@ -2261,11 +2936,13 @@
           try {
             const imported = JSON.parse(ev.target.result);
             if (imported && Array.isArray(imported.nodes) && Array.isArray(imported.edges)) {
+              pushHistory();
               state = imported;
               if (state.currentFolderId === undefined) state.currentFolderId = null;
               if (!Array.isArray(state.texts)) state.texts = [];
               if (!Array.isArray(state.drawings)) state.drawings = [];
               softenExistingColors(state.nodes);
+              clearAllSelections();
               renderAll();
               await saveState();
               showToast('База успешно восстановлена');
@@ -2329,6 +3006,7 @@
           ];
           await saveState();
         }
+        updateHistoryButtons();
         renderAll();
       }
 
