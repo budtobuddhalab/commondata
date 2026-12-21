@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Карта папок и связей</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --grid-color: rgba(148, 163, 184, 0.14);
+      --panel-bg: rgba(30, 41, 59, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --card-bg: rgba(15, 23, 42, 0.88);
+      --modal-bg: #1e293b;
+      --input-bg: #0f172a;
+      --btn-bg: rgba(255, 255, 255, 0.08);
+      --btn-hover: rgba(255, 255, 255, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --edge-color: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+
+    body.light-theme {
+      --bg-color: #f1f5f9;
+      --grid-color: rgba(100, 116, 139, 0.22);
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --modal-bg: #ffffff;
+      --input-bg: #f8fafc;
+      --btn-bg: rgba(15, 23, 42, 0.05);
+      --btn-hover: rgba(15, 23, 42, 0.11);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --edge-color: #94a3b8;
+      --shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: none;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    /* Бесконечный холст */
+    #viewport {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background-image: radial-gradient(var(--grid-color) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+    }
+
+    #viewport.grabbing {
+      cursor: grabbing;
+    }
+
+    #world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      transform-origin: 0 0;
+    }
+
+    /* Слой линий SVG */
+    #edges-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .edge-path {
+      fill: none;
+      stroke: var(--edge-color);
+      stroke-width: 2.5px;
+      transition: stroke 0.15s;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+
+    .edge-path:hover {
+      stroke: var(--danger);
+      stroke-width: 4px;
+    }
+
+    .edge-temp {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2.5px;
+      stroke-dasharray: 6, 6;
+      pointer-events: none;
+    }
+
+    /* Узлы (Папки) */
+    .folder-node {
+      position: absolute;
+      width: 200px;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: move;
+      z-index: 10;
+    }
+
+    .folder-node.selected .folder-body {
+      box-shadow: 0 0 0 3px var(--accent), 0 12px 28px rgba(0,0,0,0.35);
+    }
+
+    .folder-body {
+      position: relative;
+      width: 150px;
+      height: 98px;
+      border-radius: 10px;
+      background-color: var(--folder-color, #3b82f6);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 10px 12px;
+      text-align: center;
+      transition: transform 0.1s, box-shadow 0.15s;
+      margin-top: 10px;
+    }
+
+    /* Язычок папки сверху */
+    .folder-body::before {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 0;
+      width: 58px;
+      height: 12px;
+      background-color: inherit;
+      filter: brightness(0.88);
+      border-radius: 6px 6px 0 0;
+    }
+
+    .folder-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Бейдж количества вложенных папок и файлов */
+    .folder-badges {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    .badge-item {
+      background: rgba(0, 0, 0, 0.24);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    /* Подпись содержимого под папкой */
+    .folder-caption {
+      margin-top: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(4px);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--text-main);
+      max-width: 215px;
+      text-align: center;
+      word-break: break-word;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+
+    .folder-caption:empty {
+      display: none;
+    }
+
+    /* Кнопки действий на папке при наведении / выборе */
+    .node-actions {
+      position: absolute;
+      top: -18px;
+      right: -14px;
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 20;
+    }
+
+    .folder-node:hover .node-actions,
+    .folder-node.selected .node-actions {
+      opacity: 1;
+    }
+
+    .node-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--panel-border);
+      background: var(--modal-bg);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    .node-btn:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .node-btn.delete:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* Верхняя панель управления */
+    #top-container {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 100;
+      max-width: 96vw;
+    }
+
+    #toolbar {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      padding: 8px 12px;
+      border-radius: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Навигация вложенности (Хлебные крошки) */
+    #breadcrumbs {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      padding: 6px 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+    }
+
+    .crumb {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .crumb:hover {
+      background: var(--btn-hover);
+    }
+
+    .crumb.current {
+      color: var(--text-main);
+      font-weight: 600;
+      cursor: default;
+      background: none;
+    }
+
+    .crumb-sep {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .btn {
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-active {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--panel-border);
+      margin: 0 2px;
+    }
+
+    /* Статус автосохранения и зум внизу */
+    #bottom-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 90;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .zoom-btn {
+      background: none;
+      border: none;
+      color: var(--text-main);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--modal-bg);
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.45);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal h2 {
+      font-size: 18px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input[type="text"],
+    .form-group textarea {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .color-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.1s;
+    }
+
+    .color-swatch.active {
+      border-color: var(--text-main);
+      transform: scale(1.12);
+    }
+
+    /* Список прикреплённых файлов внутри модального окна */
+    .files-box {
+      border: 1px dashed var(--panel-border);
+      border-radius: 10px;
+      padding: 10px;
+      background: var(--input-bg);
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--btn-bg);
+      font-size: 13px;
+    }
+
+    .file-info {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .file-name {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    /* Уведомление-тост */
+    #toast {
+      position: fixed;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 300;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      #hint-text, #hint-sep {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Верхняя панель и навигация по уровням папок -->
+  <div id="top-container">
+    <div id="toolbar">
+      <button class="btn" id="btn-back" style="display:none;" title="Вернуться на уровень выше">
+        <span>⬅ Назад</span>
+      </button>
+      <button class="btn btn-primary" id="btn-add-folder" title="Создать папку на текущем уровне">
+        <span>+ Папка</span>
+      </button>
+      <button class="btn" id="btn-connect-mode" title="Соединить две папки стрелкой">
+        <span>↗ Связать</span>
+      </button>
+      <div class="divider"></div>
+      <button class="btn" id="btn-theme" title="Переключить светлую / тёмную тему">
+        <span id="theme-icon">☀️ Светлая</span>
+      </button>
+      <div class="divider"></div>
+      <button class="btn" id="btn-export" title="Скачать всю базу со всеми вложенными папками и файлами">
+        <span>⬇ Выгрузить</span>
+      </button>
+      <button class="btn" id="btn-import" title="Загрузить резервную копию (.json)">
+        <span>⬆ Загрузить</span>
+      </button>
+      <input type="file" id="import-input" accept=".json" style="display: none;">
+    </div>
+
+    <div id="breadcrumbs"></div>
+  </div>
+
+  <div id="toast">Сохранено</div>
+
+  <!-- Бесконечное поле -->
+  <div id="viewport">
+    <div id="world">
+      <svg id="edges-layer">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowhead-temp" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
+          </marker>
+        </defs>
+        <g id="edges-group"></g>
+        <path id="temp-edge" class="edge-temp" d="" style="display:none;" marker-end="url(#arrowhead-temp)"></path>
+      </svg>
+      <div id="nodes-layer"></div>
+    </div>
+  </div>
+
+  <!-- Нижняя панель статуса и масштаба -->
+  <div id="bottom-bar">
+    <div class="pill">
+      <span id="save-status">● Сохранено в браузере</span>
+      <span id="hint-sep" style="opacity: 0.4;">|</span>
+      <span id="hint-text">Двойной клик по папке — открыть её содержимое</span>
+    </div>
+    <div class="pill">
+      <button class="zoom-btn" id="btn-zoom-out" title="Отдалить">−</button>
+      <span id="zoom-label">100%</span>
+      <button class="zoom-btn" id="btn-zoom-in" title="Приблизить">+</button>
+      <button class="zoom-btn" id="btn-zoom-reset" title="Центрировать" style="font-size:12px; margin-left:4px;">⌂</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно создания / редактирования папки и её файлов -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-title">Новая папка</h2>
+        <button class="btn" id="btn-open-inside" style="display:none;">📂 Войти внутрь</button>
+      </div>
+
+      <div class="form-group">
+        <label for="input-name">Название папки</label>
+        <input type="text" id="input-name" placeholder="Например: Проект 2026">
+      </div>
+
+      <div class="form-group">
+        <label for="input-desc">Подпись под папкой (что внутри лежит)</label>
+        <textarea id="input-desc" rows="2" placeholder="Описание содержимого..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Цвет папки</label>
+        <div class="color-palette" id="color-palette"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Файлы внутри этой папки</label>
+        <div class="files-box">
+          <button type="button" class="btn" id="btn-attach-files" style="width:100%; justify-content:center;">
+            📎 Прикрепить файлы с устройства
+          </button>
+          <input type="file" id="attach-file-input" multiple style="display:none;">
+          <div class="file-list" id="modal-file-list"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" id="btn-modal-cancel">Отмена</button>
+        <button class="btn btn-primary" id="btn-modal-save">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DB_NAME = 'InfiniteFoldersDB';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'workspace';
+      const THEME_KEY = 'infinite_folders_theme';
+
+      const COLORS = [
+        '#3b82f6', // Синий
+        '#10b981', // Изумрудный
+        '#f59e0b', // Янтарный
+        '#ef4444', // Красный
+        '#8b5cf6', // Фиолетовый
+        '#ec4899', // Розовый
+        '#06b6d4', // Голубой
+        '#64748b'  // Серый
+      ];
+
+      // Корневое состояние (каждая папка может содержать неограниченное число подпапок и файлов)
+      let state = {
+        currentFolderId: null, // null = корневой уровень
+        rootCamera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 },
+        nodes: [], // { id, parentId, x, y, title, desc, color, files: [{id, name, size, type, dataUrl}], camera }
+        edges: []  // { id, parentId, from, to }
+      };
+
+      // Взаимодействие с холстом
+      let isPanning = false;
+      let panStart = { x: 0, y: 0 };
+      let draggingNode = null;
+      let dragOffset = { x: 0, y: 0 };
+      let hasMovedNode = false;
+
+      let connectMode = false;
+      let connectSourceId = null;
+      let selectedNodeId = null;
+
+      // Модальное окно
+      let editingNodeId = null;
+      let pendingCoords = { x: 0, y: 0 };
+      let chosenColor = COLORS[0];
+      let tempModalFiles = [];
+
+      // DOM элементы
+      const viewport = document.getElementById('viewport');
+      const world = document.getElementById('world');
+      const nodesLayer = document.getElementById('nodes-layer');
+      const edgesGroup = document.getElementById('edges-group');
+      const tempEdge = document.getElementById('temp-edge');
+      const zoomLabel = document.getElementById('zoom-label');
+      const saveStatus = document.getElementById('save-status');
+      const hintText = document.getElementById('hint-text');
+      const btnConnectMode = document.getElementById('btn-connect-mode');
+      const btnBack = document.getElementById('btn-back');
+      const breadcrumbsEl = document.getElementById('breadcrumbs');
+      const toastEl = document.getElementById('toast');
+
+      // Тема
+      const btnTheme = document.getElementById('btn-theme');
+      const themeIcon = document.getElementById('theme-icon');
+
+      // Модальное окно DOM
+      const modalBackdrop = document.getElementById('modal-backdrop');
+      const modalTitle = document.getElementById('modal-title');
+      const btnOpenInside = document.getElementById('btn-open-inside');
+      const inputName = document.getElementById('input-name');
+      const inputDesc = document.getElementById('input-desc');
+      const colorPalette = document.getElementById('color-palette');
+      const modalFileList = document.getElementById('modal-file-list');
+      const attachFileInput = document.getElementById('attach-file-input');
+
+      // --- Работа с IndexedDB (поддерживает сотни мегабайт файлов в браузере) ---
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveState() {
+        try {
+          const db = await openDB();
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(state, 'main');
+          tx.oncomplete = () => {
+            saveStatus.textContent = '● Автосохранено в браузере';
+          };
+        } catch (err) {
+          console.error(err);
+          saveStatus.textContent = '⚠ Ошибка сохранения';
+        }
+      }
+
+      async function loadState() {
+        try {
+          const db = await openDB();
+          return new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get('main');
+            req.onsuccess = () => {
+              if (req.result && Array.isArray(req.result.nodes)) {
+                state = req.result;
+                resolve(true);
+              } else {
+                resolve(false);
+              }
+            };
+            req.onerror = () => resolve(false);
+          });
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // --- Управление темами ---
+      function applyTheme(theme) {
+        const isLight = theme === 'light';
+        document.body.classList.toggle('light-theme', isLight);
+        themeIcon.textContent = isLight ? '🌙 Тёмная' : '☀️ Светлая';
+        localStorage.setItem(THEME_KEY, theme);
+      }
+
+      btnTheme.addEventListener('click', () => {
+        const nextTheme = document.body.classList.contains('light-theme') ? 'dark' : 'light';
+        applyTheme(nextTheme);
+      });
+
+      // --- Уведомления ---
+      let toastTimer = null;
+      function showToast(msg, isError = false) {
+        toastEl.textContent = msg;
+        toastEl.style.background = isError ? '#ef4444' : '#10b981';
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      // --- Камера текущего уровня ---
+      function getCurrentCamera() {
+        if (!state.currentFolderId) {
+          if (!state.rootCamera) {
+            state.rootCamera = { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 };
+          }
+          return state.rootCamera;
+        }
+        const folder = state.nodes.find(n => n.id === state.currentFolderId);
+        if (folder) {
+          if (!folder.camera) {
+            folder.camera = { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 };
+          }
+          return folder.camera;
+        }
+        return state.rootCamera;
+      }
+
+      function screenToWorld(clientX, clientY) {
+        const cam = getCurrentCamera();
+        return {
+          x: (clientX - cam.x) / cam.zoom,
+          y: (clientY - cam.y) / cam.zoom
+        };
+      }
+
+      function updateCameraTransform() {
+        const cam = getCurrentCamera();
+        world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
+        const gridSize = 28 * cam.zoom;
+        viewport.style.backgroundSize = `${gridSize}px ${gridSize}px`;
+        viewport.style.backgroundPosition = `${cam.x}px ${cam.y}px`;
+        zoomLabel.textContent = `${Math.round(cam.zoom * 100)}%`;
+      }
+
+      // --- Навигация по вложенным папкам ---
+      function enterFolder(folderId) {
+        if (connectMode) toggleConnectMode(false);
+        selectedNodeId = null;
+        state.currentFolderId = folderId;
+        renderAll();
+        saveState();
+      }
+
+      function renderBreadcrumbs() {
+        breadcrumbsEl.innerHTML = '';
+        const chain = [];
+        let currId = state.currentFolderId;
+
+        while (currId) {
+          const found = state.nodes.find(n => n.id === currId);
+          if (!found) break;
+          chain.unshift(found);
+          currId = found.parentId || null;
+        }
+
+        btnBack.style.display = chain.length > 0 ? 'inline-flex' : 'none';
+
+        const rootEl = document.createElement('span');
+        rootEl.className = 'crumb' + (chain.length === 0 ? ' current' : '');
+        rootEl.textContent = '🏠 Главная карта';
+        if (chain.length > 0) {
+          rootEl.addEventListener('click', () => enterFolder(null));
+        }
+        breadcrumbsEl.appendChild(rootEl);
+
+        chain.forEach((folder, idx) => {
+          const sep = document.createElement('span');
+          sep.className = 'crumb-sep';
+          sep.textContent = '❯';
+          breadcrumbsEl.appendChild(sep);
+
+          const isLast = idx === chain.length - 1;
+          const item = document.createElement('span');
+          item.className = 'crumb' + (isLast ? ' current' : '');
+          item.textContent = folder.title;
+          if (!isLast) {
+            item.addEventListener('click', () => enterFolder(folder.id));
+          }
+          breadcrumbsEl.appendChild(item);
+        });
+      }
+
+      btnBack.addEventListener('click', () => {
+        if (!state.currentFolderId) return;
+        const curr = state.nodes.find(n => n.id === state.currentFolderId);
+        enterFolder(curr ? (curr.parentId || null) : null);
+      });
+
+      // --- Отрисовка папок и стрелок текущего уровня ---
+      function renderAll() {
+        renderBreadcrumbs();
+        renderNodes();
+        renderEdges();
+        updateCameraTransform();
+      }
+
+      function renderNodes() {
+        nodesLayer.innerHTML = '';
+        const visibleNodes = state.nodes.filter(n => (n.parentId || null) === state.currentFolderId);
+
+        visibleNodes.forEach(node => {
+          const subFoldersCount = state.nodes.filter(child => child.parentId === node.id).length;
+          const filesCount = Array.isArray(node.files) ? node.files.length : 0;
+
+          const el = document.createElement('div');
+          el.className = 'folder-node' + (node.id === selectedNodeId ? ' selected' : '');
+          el.style.left = `${node.x}px`;
+          el.style.top = `${node.y}px`;
+          el.dataset.id = node.id;
+
+          let badgesHtml = '';
+          if (subFoldersCount > 0) {
+            badgesHtml += `<span class="badge-item" title="Вложенных папок">📁 ${subFoldersCount}</span>`;
+          }
+          if (filesCount > 0) {
+            badgesHtml += `<span class="badge-item" title="Прикреплённых файлов">📎 ${filesCount}</span>`;
+          }
+
+          el.innerHTML = `
+            <div class="node-actions">
+              <button class="node-btn open-btn" title="Войти внутрь папки">📂</button>
+              <button class="node-btn link-btn" title="Провести стрелку от этой папки">↗</button>
+              <button class="node-btn edit-btn" title="Настройки и файлы">✎</button>
+              <button class="node-btn delete delete-btn" title="Удалить папку">✕</button>
+            </div>
+            <div class="folder-body" style="--folder-color: ${node.color};">
+              <div class="folder-title"></div>
+              <div class="folder-badges">${badgesHtml}</div>
+            </div>
+            <div class="folder-caption"></div>
+          `;
+
+          el.querySelector('.folder-title').textContent = node.title;
+          el.querySelector('.folder-caption').textContent = node.desc || '';
+
+          el.querySelector('.open-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            enterFolder(node.id);
+          });
+
+          el.querySelector('.link-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            startConnectingFrom(node.id);
+          });
+
+          el.querySelector('.edit-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openEditModal(node);
+          });
+
+          el.querySelector('.delete-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteNodeRecursive(node.id);
+          });
+
+          // Перетаскивание папки
+          el.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.node-btn')) return;
+            e.stopPropagation();
+
+            if (connectMode) {
+              handleConnectClick(node.id);
+              return;
+            }
+
+            selectedNodeId = node.id;
+            draggingNode = node;
+            hasMovedNode = false;
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            dragOffset.x = worldPos.x - node.x;
+            dragOffset.y = worldPos.y - node.y;
+            el.setPointerCapture(e.pointerId);
+            renderNodes();
+          });
+
+          el.addEventListener('pointermove', (e) => {
+            if (!draggingNode || draggingNode.id !== node.id) return;
+            const worldPos = screenToWorld(e.clientX, e.clientY);
+            const nx = worldPos.x - dragOffset.x;
+            const ny = worldPos.y - dragOffset.y;
+            if (Math.abs(nx - node.x) > 1 || Math.abs(ny - node.y) > 1) {
+              hasMovedNode = true;
+            }
+            node.x = nx;
+            node.y = ny;
+            el.style.left = `${node.x}px`;
+            el.style.top = `${node.y}px`;
+            renderEdges();
+          });
+
+          el.addEventListener('pointerup', () => {
+            if (draggingNode && draggingNode.id === node.id) {
+              draggingNode = null;
+              if (hasMovedNode) saveState();
+            }
+          });
+
+          // Двойной клик по папке — вход внутрь неё
+          el.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            enterFolder(node.id);
+          });
+
+          nodesLayer.appendChild(el);
+        });
+      }
+
+      // Расчёт точки касания стрелки края папки
+      function getEdgeEndpoint(fromNode, toNode) {
+        const dx = toNode.x - fromNode.x;
+        const dy = toNode.y - fromNode.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist === 0) return { x: toNode.x, y: toNode.y };
+
+        const halfW = 80;
+        const halfH = 56;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+
+        const scale = absDx * halfH > absDy * halfW
+          ? halfW / absDx
+          : halfH / (absDy || 1);
+
+        return {
+          x: toNode.x - dx * scale,
+          y: toNode.y - dy * scale
+        };
+      }
+
+      function renderEdges() {
+        edgesGroup.innerHTML = '';
+        const visibleEdges = state.edges.filter(e => (e.parentId || null) === state.currentFolderId);
+
+        visibleEdges.forEach(edge => {
+          const fromNode = state.nodes.find(n => n.id === edge.from);
+          const toNode = state.nodes.find(n => n.id === edge.to);
+          if (!fromNode || !toNode) return;
+
+          const endPt = getEdgeEndpoint(fromNode, toNode);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+          const dx = endPt.x - fromNode.x;
+          const dy = endPt.y - fromNode.y;
+          const cx1 = fromNode.x + dx * 0.25;
+          const cy1 = fromNode.y + dy * 0.5;
+          const cx2 = endPt.x - dx * 0.25;
+          const cy2 = endPt.y - dy * 0.5;
+
+          path.setAttribute('d', `M ${fromNode.x} ${fromNode.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${endPt.x} ${endPt.y}`);
+          path.setAttribute('class', 'edge-path');
+          path.setAttribute('marker-end', 'url(#arrowhead)');
+          path.innerHTML = `<title>Нажмите, чтобы удалить связь</title>`;
+
+          path.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.edges = state.edges.filter(item => item.id !== edge.id);
+            renderEdges();
+            saveState();
+            showToast('Связь удалена');
+          });
+
+          edgesGroup.appendChild(path);
+        });
+      }
+
+      // Рекурсивное удаление папки и всего её содержимого
+      function deleteNodeRecursive(targetId) {
+        const idsToDelete = new Set([targetId]);
+        let added = true;
+        while (added) {
+          added = false;
+          state.nodes.forEach(n => {
+            if (n.parentId && idsToDelete.has(n.parentId) && !idsToDelete.has(n.id)) {
+              idsToDelete.add(n.id);
+              added = true;
+            }
+          });
+        }
+
+        state.nodes = state.nodes.filter(n => !idsToDelete.has(n.id));
+        state.edges = state.edges.filter(e => !idsToDelete.has(e.from) && !idsToDelete.has(e.to));
+        if (idsToDelete.has(selectedNodeId)) selectedNodeId = null;
+
+        renderAll();
+        saveState();
+        showToast('Папка и её содержимое удалены');
+      }
+
+      // --- Режим соединения стрелками ---
+      function toggleConnectMode(forceState = null) {
+        connectMode = forceState !== null ? forceState : !connectMode;
+        connectSourceId = null;
+        tempEdge.style.display = 'none';
+        btnConnectMode.classList.toggle('btn-active', connectMode);
+        hintText.textContent = connectMode
+          ? 'Выберите 1-ю папку, затем 2-ю для стрелки'
+          : 'Двойной клик по папке — открыть её содержимое';
+      }
+
+      function startConnectingFrom(nodeId) {
+        toggleConnectMode(true);
+        connectSourceId = nodeId;
+        selectedNodeId = nodeId;
+        renderNodes();
+        hintText.textContent = 'Теперь нажмите на целевую папку';
+      }
+
+      function handleConnectClick(targetId) {
+        if (!connectSourceId) {
+          connectSourceId = targetId;
+          selectedNodeId = targetId;
+          renderNodes();
+          hintText.textContent = 'Теперь нажмите на целевую папку';
+          return;
+        }
+        if (connectSourceId === targetId) {
+          toggleConnectMode(false);
+          return;
+        }
+
+        const exists = state.edges.some(
+          e => (e.parentId || null) === state.currentFolderId && e.from === connectSourceId && e.to === targetId
+        );
+        if (!exists) {
+          state.edges.push({
+            id: 'edge_' + Date.now(),
+            parentId: state.currentFolderId,
+            from: connectSourceId,
+            to: targetId
+          });
+          saveState();
+          renderEdges();
+          showToast('Связь создана');
+        }
+        toggleConnectMode(false);
+      }
+
+      // --- Палитра и Модальное окно папки ---
+      function initPalette() {
+        colorPalette.innerHTML = '';
+        COLORS.forEach(color => {
+          const swatch = document.createElement('div');
+          swatch.className = 'color-swatch';
+          swatch.style.backgroundColor = color;
+          swatch.dataset.color = color;
+          swatch.addEventListener('click', () => {
+            chosenColor = color;
+            updatePaletteSelection();
+          });
+          colorPalette.appendChild(swatch);
+        });
+      }
+
+      function updatePaletteSelection() {
+        document.querySelectorAll('.color-swatch').forEach(el => {
+          el.classList.toggle('active', el.dataset.color === chosenColor);
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return '0 Б';
+        const k = 1024;
+        const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      }
+
+      function renderModalFiles() {
+        modalFileList.innerHTML = '';
+        if (tempModalFiles.length === 0) {
+          modalFileList.innerHTML = `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px;">Нет прикреплённых файлов</div>`;
+          return;
+        }
+
+        tempModalFiles.forEach((file, idx) => {
+          const row = document.createElement('div');
+          row.className = 'file-row';
+          row.innerHTML = `
+            <div class="file-info">
+              <span class="file-name"></span>
+              <span class="file-meta">${formatBytes(file.size)}</span>
+            </div>
+            <div class="file-actions">
+              <button type="button" class="btn download-file-btn" title="Скачать файл">⬇</button>
+              <button type="button" class="btn remove-file-btn" title="Удалить файл" style="color:var(--danger);">✕</button>
+            </div>
+          `;
+          row.querySelector('.file-name').textContent = file.name;
+
+          row.querySelector('.download-file-btn').addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = file.dataUrl;
+            a.download = file.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+          });
+
+          row.querySelector('.remove-file-btn').addEventListener('click', () => {
+            tempModalFiles.splice(idx, 1);
+            renderModalFiles();
+          });
+
+          modalFileList.appendChild(row);
+        });
+      }
+
+      document.getElementById('btn-attach-files').addEventListener('click', () => {
+        attachFileInput.click();
+      });
+
+      attachFileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        if (!files.length) return;
+
+        let loaded = 0;
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            tempModalFiles.push({
+              id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+              name: file.name,
+              size: file.size,
+              type: file.type,
+              dataUrl: ev.target.result
+            });
+            loaded++;
+            if (loaded === files.length) {
+              renderModalFiles();
+              showToast(`Прикреплено файлов: ${files.length}`);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+        attachFileInput.value = '';
+      });
+
+      function openCreateModal(worldX, worldY) {
+        editingNodeId = null;
+        pendingCoords = { x: worldX, y: worldY };
+        modalTitle.textContent = 'Новая папка';
+        btnOpenInside.style.display = 'none';
+        inputName.value = '';
+        inputDesc.value = '';
+        tempModalFiles = [];
+        chosenColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+        updatePaletteSelection();
+        renderModalFiles();
+        modalBackdrop.classList.add('open');
+        setTimeout(() => inputName.focus(), 50);
+      }
+
+      function openEditModal(node) {
+        editingNodeId = node.id;
+        modalTitle.textContent = 'Папка и файлы';
+        btnOpenInside.style.display = 'inline-flex';
+        inputName.value = node.title;
+        inputDesc.value = node.desc || '';
+        tempModalFiles = Array.isArray(node.files) ? [...node.files] : [];
+        chosenColor = node.color || COLORS[0];
+        updatePaletteSelection();
+        renderModalFiles();
+        modalBackdrop.classList.add('open');
+      }
+
+      btnOpenInside.addEventListener('click', () => {
+        if (!editingNodeId) return;
+        const targetId = editingNodeId;
+        saveModal();
+        enterFolder(targetId);
+      });
+
+      function closeModal() {
+        modalBackdrop.classList.remove('open');
+      }
+
+      function saveModal() {
+        const title = inputName.value.trim() || 'Новая папка';
+        const desc = inputDesc.value.trim();
+
+        if (editingNodeId) {
+          const node = state.nodes.find(n => n.id === editingNodeId);
+          if (node) {
+            node.title = title;
+            node.desc = desc;
+            node.color = chosenColor;
+            node.files = [...tempModalFiles];
+          }
+        } else {
+          const newNode = {
+            id: 'node_' + Date.now(),
+            parentId: state.currentFolderId,
+            x: pendingCoords.x,
+            y: pendingCoords.y,
+            title,
+            desc,
+            color: chosenColor,
+            files: [...tempModalFiles],
+            camera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 }
+          };
+          state.nodes.push(newNode);
+          selectedNodeId = newNode.id;
+        }
+
+        closeModal();
+        renderAll();
+        saveState();
+      }
+
+      // --- Панорамирование и масштабирование поля ---
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.folder-node') || e.target.closest('.edge-path')) return;
+        const cam = getCurrentCamera();
+        isPanning = true;
+        panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
+        viewport.classList.add('grabbing');
+        if (selectedNodeId) {
+          selectedNodeId = null;
+          renderNodes();
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (isPanning) {
+          const cam = getCurrentCamera();
+          cam.x = e.clientX - panStart.x;
+          cam.y = e.clientY - panStart.y;
+          updateCameraTransform();
+        }
+
+        if (connectMode && connectSourceId) {
+          const srcNode = state.nodes.find(n => n.id === connectSourceId);
+          if (srcNode) {
+            const mouseWorld = screenToWorld(e.clientX, e.clientY);
+            tempEdge.style.display = 'block';
+            tempEdge.setAttribute('d', `M ${srcNode.x} ${srcNode.y} L ${mouseWorld.x} ${mouseWorld.y}`);
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (isPanning) {
+          isPanning = false;
+          viewport.classList.remove('grabbing');
+          saveState();
+        }
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        applyZoom(zoomFactor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      function applyZoom(factor, centerX, centerY) {
+        const cam = getCurrentCamera();
+        const prevZoom = cam.zoom;
+        const newZoom = Math.min(2.5, Math.max(0.25, prevZoom * factor));
+        if (newZoom === prevZoom) return;
+
+        cam.x = centerX - (centerX - cam.x) * (newZoom / prevZoom);
+        cam.y = centerY - (centerY - cam.y) * (newZoom / prevZoom);
+        cam.zoom = newZoom;
+
+        updateCameraTransform();
+        saveState();
+      }
+
+      // Двойной клик по пустому месту — создание папки
+      viewport.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.folder-node')) return;
+        const pos = screenToWorld(e.clientX, e.clientY);
+        openCreateModal(pos.x, pos.y);
+      });
+
+      document.getElementById('btn-add-folder').addEventListener('click', () => {
+        const center = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
+        const jitterX = (Math.random() - 0.5) * 60;
+        const jitterY = (Math.random() - 0.5) * 60;
+        openCreateModal(center.x + jitterX, center.y + jitterY);
+      });
+
+      btnConnectMode.addEventListener('click', () => toggleConnectMode());
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        applyZoom(1.2, window.innerWidth / 2, window.innerHeight / 2);
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        applyZoom(0.8, window.innerWidth / 2, window.innerHeight / 2);
+      });
+
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        const cam = getCurrentCamera();
+        cam.x = window.innerWidth / 2;
+        cam.y = window.innerHeight / 2;
+        cam.zoom = 1;
+        updateCameraTransform();
+        saveState();
+      });
+
+      document.getElementById('btn-modal-cancel').addEventListener('click', closeModal);
+      document.getElementById('btn-modal-save').addEventListener('click', saveModal);
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (modalBackdrop.classList.contains('open')) closeModal();
+          if (connectMode) toggleConnectMode(false);
+        }
+        if (e.key === 'Enter' && modalBackdrop.classList.contains('open') && document.activeElement !== inputDesc) {
+          saveModal();
+        }
+      });
+
+      // --- Экспорт и Импорт всей базы в JSON ---
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const dataStr = JSON.stringify(state);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const date = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `folders-backup-${date}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Резервная копия скачана');
+      });
+
+      const importInput = document.getElementById('import-input');
+      document.getElementById('btn-import').addEventListener('click', () => {
+        importInput.click();
+      });
+
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (imported && Array.isArray(imported.nodes) && Array.isArray(imported.edges)) {
+              state = imported;
+              if (state.currentFolderId === undefined) state.currentFolderId = null;
+              renderAll();
+              await saveState();
+              showToast('База успешно восстановлена');
+            } else {
+              showToast('Неверный формат файла', true);
+            }
+          } catch (err) {
+            showToast('Ошибка при чтении файла', true);
+          }
+          importInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // --- Старт приложения ---
+      async function init() {
+        const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+        applyTheme(savedTheme);
+        initPalette();
+
+        const hasData = await loadState();
+        if (!hasData) {
+          state.nodes = [
+            {
+              id: 'node_1',
+              parentId: null,
+              x: 0,
+              y: -90,
+              title: 'Главный архив',
+              desc: 'Двойной клик по папке — открыть её бесконечное поле',
+              color: '#3b82f6',
+              files: [],
+              camera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 }
+            },
+            {
+              id: 'node_2',
+              parentId: 'node_1',
+              x: 0,
+              y: 0,
+              title: 'Вложенная папка 1-го уровня',
+              desc: 'Внутри неё можно создавать ещё папки до бесконечности',
+              color: '#10b981',
+              files: [],
+              camera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 }
+            },
+            {
+              id: 'node_3',
+              parentId: null,
+              x: 0,
+              y: 110,
+              title: 'Документы и медиа',
+              desc: 'Нажмите ✎ на папке, чтобы прикрепить файлы',
+              color: '#8b5cf6',
+              files: [],
+              camera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 }
+            }
+          ];
+          state.edges = [
+            { id: 'edge_1', parentId: null, from: 'node_1', to: 'node_3' }
+          ];
+          await saveState();
+        }
+        renderAll();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
