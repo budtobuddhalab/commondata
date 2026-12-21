@@ -775,6 +775,32 @@
         '#6c7886'  // Мягкий графитово-серый
       ];
 
+      // Автоматическая замена старых ярких цветов на мягкие приглушённые
+      const LEGACY_COLOR_MAP = {
+        '#3b82f6': '#5b7fa6',
+        '#10b981': '#528b78',
+        '#f59e0b': '#b88c52',
+        '#ef4444': '#b56565',
+        '#8b5cf6': '#7d6b99',
+        '#ec4899': '#a86a82',
+        '#06b6d4': '#538894',
+        '#64748b': '#6c7886'
+      };
+
+      function softenExistingColors(nodes) {
+        let changed = false;
+        nodes.forEach(node => {
+          if (node.color) {
+            const lower = node.color.toLowerCase();
+            if (LEGACY_COLOR_MAP[lower]) {
+              node.color = LEGACY_COLOR_MAP[lower];
+              changed = true;
+            }
+          }
+        });
+        return changed;
+      }
+
       // Корневое состояние (каждая папка может содержать неограниченное число подпапок и файлов)
       let state = {
         currentFolderId: null, // null = корневой уровень
@@ -870,6 +896,9 @@
             req.onsuccess = () => {
               if (req.result && Array.isArray(req.result.nodes)) {
                 state = req.result;
+                if (softenExistingColors(state.nodes)) {
+                  saveState();
+                }
                 resolve(true);
               } else {
                 resolve(false);
@@ -1671,6 +1700,7 @@
             if (imported && Array.isArray(imported.nodes) && Array.isArray(imported.edges)) {
               state = imported;
               if (state.currentFolderId === undefined) state.currentFolderId = null;
+              softenExistingColors(state.nodes);
               renderAll();
               await saveState();
               showToast('База успешно восстановлена');
