@@ -241,21 +241,25 @@
     .text-note {
       position: absolute;
       transform: translate(-50%, -50%);
-      min-width: 110px;
-      max-width: 320px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: var(--card-bg);
-      border: 1.5px solid var(--note-color, var(--panel-border));
-      backdrop-filter: blur(6px);
+      min-width: 220px;
+      min-height: 110px;
+      max-width: 420px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background-color: var(--note-bg, rgba(217, 179, 92, 0.24));
+      border: 1.5px solid var(--note-color, #c9a24b);
+      border-top-width: 6px;
+      backdrop-filter: blur(8px);
       color: var(--text-main);
       font-size: 14px;
-      line-height: 1.4;
+      line-height: 1.45;
       cursor: move;
       z-index: 8;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
       word-break: break-word;
       white-space: pre-wrap;
+      display: flex;
+      flex-direction: column;
     }
 
     .text-note.selected {
@@ -264,12 +268,20 @@
 
     .text-note-content {
       cursor: text;
-      min-height: 20px;
+      min-height: 76px;
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      flex: 1;
+    }
+
+    .text-note-content:hover {
+      background: rgba(255, 255, 255, 0.08);
     }
 
     .text-note-actions {
       position: absolute;
-      top: -16px;
+      top: -18px;
       right: -10px;
       display: flex;
       gap: 4px;
@@ -284,20 +296,21 @@
     }
 
     .inline-note-input {
-      width: 240px;
-      min-height: 64px;
+      width: 260px;
+      min-height: 100px;
       background: var(--modal-bg);
       color: var(--text-main);
       border: 1.5px solid var(--accent);
       border-radius: 8px;
-      padding: 6px 8px;
+      padding: 8px 10px;
       font-size: 14px;
-      line-height: 1.4;
+      line-height: 1.45;
       font-family: inherit;
       resize: both;
       outline: none;
       user-select: text;
       -webkit-user-select: text;
+      display: block;
     }
 
     /* Узлы (Папки) */
@@ -849,7 +862,7 @@
       <button class="btn btn-primary" id="btn-add-folder" title="Создать папку на текущем уровне">
         <span>+ Папка</span>
       </button>
-      <button class="btn" id="btn-add-text" title="Добавить произвольную текстовую заметку на поле">
+      <button class="btn" id="btn-add-text" title="Добавить произвольную текстовую заметку (стикер) на поле">
         <span>T Текст</span>
       </button>
       <button class="btn" id="btn-draw-mode" title="Рисовать маркером или обводить в любом месте">
@@ -998,7 +1011,7 @@
       const COLORS = [
         '#5b7fa6', // Приглушённый сине-стальной
         '#528b78', // Мягкий шалфейно-изумрудный
-        '#b88c52', // Приглушённый песочно-охристый
+        '#c9a24b', // Мягкий тёпло-жёлтый (стикер)
         '#b56565', // Пыльный терракотово-красный
         '#7d6b99', // Приглушённый лавандово-сливовый
         '#a86a82', // Пыльная роза
@@ -1010,13 +1023,30 @@
       const LEGACY_COLOR_MAP = {
         '#3b82f6': '#5b7fa6',
         '#10b981': '#528b78',
-        '#f59e0b': '#b88c52',
+        '#f59e0b': '#c9a24b',
+        '#b88c52': '#c9a24b',
         '#ef4444': '#b56565',
         '#8b5cf6': '#7d6b99',
         '#ec4899': '#a86a82',
         '#06b6d4': '#538894',
         '#64748b': '#6c7886'
       };
+
+      function hexToRgba(hex, alpha) {
+        if (!hex || typeof hex !== 'string' || hex.charAt(0) !== '#') {
+          return 'rgba(201, 162, 75, ' + alpha + ')';
+        }
+        const clean = hex.slice(1);
+        const full = clean.length === 3
+          ? clean.split('').map(c => c + c).join('')
+          : clean;
+        const num = parseInt(full, 16);
+        if (Number.isNaN(num)) return 'rgba(201, 162, 75, ' + alpha + ')';
+        const r = (num >> 16) & 255;
+        const g = (num >> 8) & 255;
+        const b = num & 255;
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+      }
 
       function softenExistingColors(nodes) {
         let changed = false;
@@ -1057,11 +1087,13 @@
 
       // Перетаскивание текста или рисунка маркера
       let draggingText = null;
+      let draggingTextEl = null;
       let textDragOffset = { x: 0, y: 0 };
       let textDragStartScreen = { x: 0, y: 0 };
       let hasMovedText = false;
 
       let draggingDrawing = null;
+      let draggingDrawingEl = null;
       let drawingDragOffset = { x: 0, y: 0 };
       let drawingDragStartScreen = { x: 0, y: 0 };
       let hasMovedDrawing = false;
@@ -1512,6 +1544,9 @@
         document.body.classList.toggle('light-theme', isLight);
         themeIcon.textContent = isLight ? '🌙 Тёмная' : '☀️ Светлая';
         localStorage.setItem(THEME_KEY, theme);
+        if (Array.isArray(state.texts) && state.texts.length > 0) {
+          renderTexts();
+        }
       }
 
       btnTheme.addEventListener('click', () => {
@@ -1583,10 +1618,10 @@
 
         visibleTexts.forEach(t => {
           hasItems = true;
-          minX = Math.min(minX, t.x - 130);
-          maxX = Math.max(maxX, t.x + 130);
-          minY = Math.min(minY, t.y - 40);
-          maxY = Math.max(maxY, t.y + 40);
+          minX = Math.min(minX, t.x - 140);
+          maxX = Math.max(maxX, t.x + 140);
+          minY = Math.min(minY, t.y - 70);
+          maxY = Math.max(maxY, t.y + 70);
         });
 
         visibleDrawings.forEach(d => {
@@ -1724,7 +1759,7 @@
         renderNodes();
       }
 
-      // --- Произвольные текстовые заметки на поле ---
+      // --- Произвольные текстовые заметки (стикеры) на поле ---
       function createTextNoteAt(worldX, worldY) {
         if (connectMode) toggleConnectMode(false);
         if (drawMode) toggleDrawMode(false);
@@ -1736,7 +1771,7 @@
           x: worldX,
           y: worldY,
           text: 'Заметка',
-          color: COLORS[0]
+          color: COLORS[2]
         };
         state.texts.push(newNote);
         selectSingleText(newNote.id);
@@ -1773,20 +1808,23 @@
         textsLayer.innerHTML = '';
         if (!Array.isArray(state.texts)) state.texts = [];
         const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
+        const isLight = document.body.classList.contains('light-theme');
 
         visibleTexts.forEach(note => {
           const isEditing = editingTextNoteId === note.id;
+          const noteColor = note.color || COLORS[2];
           const el = document.createElement('div');
           el.className = 'text-note' + (selectedTextIds.has(note.id) ? ' selected' : '');
           el.style.left = `${note.x}px`;
           el.style.top = `${note.y}px`;
-          el.style.setProperty('--note-color', note.color || COLORS[0]);
+          el.style.setProperty('--note-color', noteColor);
+          el.style.setProperty('--note-bg', hexToRgba(noteColor, isLight ? 0.22 : 0.28));
           el.dataset.id = note.id;
 
           el.innerHTML = `
             <div class="text-note-actions">
-              <button class="node-btn color-note-btn" title="Сменить цвет рамки">🎨</button>
-              <button class="node-btn delete delete-note-btn" title="Удалить текст">✕</button>
+              <button class="node-btn color-note-btn" title="Сменить цвет стикера">🎨</button>
+              <button class="node-btn delete delete-note-btn" title="Удалить стикер">✕</button>
             </div>
             ${isEditing
               ? `<textarea class="inline-note-input" placeholder="Введите текст..."></textarea>`
@@ -1794,15 +1832,17 @@
             }
           `;
 
+          el.querySelector('.color-note-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
           el.querySelector('.color-note-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             pushHistory();
-            const idx = COLORS.indexOf(note.color || COLORS[0]);
+            const idx = COLORS.indexOf(noteColor);
             note.color = COLORS[(idx + 1) % COLORS.length];
             renderTexts();
             saveState();
           });
 
+          el.querySelector('.delete-note-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
           el.querySelector('.delete-note-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             pushHistory();
@@ -1811,7 +1851,7 @@
             updateGroupSelectionControls();
             renderTexts();
             saveState();
-            showToast('Текст удалён');
+            showToast('Стикер удалён');
           });
 
           if (isEditing) {
@@ -1842,6 +1882,9 @@
             contentEl.addEventListener('dblclick', (e) => {
               if (drawMode || connectMode) return;
               e.stopPropagation();
+              draggingText = null;
+              draggingTextEl = null;
+              groupDragOrigins = null;
               editingTextNoteId = note.id;
               selectSingleText(note.id);
               updateGroupSelectionControls();
@@ -1849,8 +1892,21 @@
             });
           }
 
+          el.addEventListener('dblclick', (e) => {
+            if (drawMode || connectMode || isEditing) return;
+            if (e.target.closest('.node-btn')) return;
+            e.stopPropagation();
+            draggingText = null;
+            draggingTextEl = null;
+            groupDragOrigins = null;
+            editingTextNoteId = note.id;
+            selectSingleText(note.id);
+            updateGroupSelectionControls();
+            renderTexts();
+          });
+
           el.addEventListener('pointerdown', (e) => {
-            if (drawMode) return;
+            if (drawMode || isEditing) return;
             if (e.target.closest('.node-btn') || e.target.closest('textarea')) return;
             e.stopPropagation();
 
@@ -1869,6 +1925,7 @@
               return;
             }
 
+            const selectionChanged = !selectedTextIds.has(note.id) || getTotalSelectedCount() !== 1;
             if (!selectedTextIds.has(note.id)) {
               selectSingleText(note.id);
             }
@@ -1876,6 +1933,7 @@
             updateGroupSelectionControls();
 
             draggingText = note;
+            draggingTextEl = el;
             hasMovedText = false;
             pendingDragSnapshot = createSnapshot();
             textDragStartScreen = { x: e.clientX, y: e.clientY };
@@ -1883,40 +1941,13 @@
             textDragOffset.x = worldPos.x - note.x;
             textDragOffset.y = worldPos.y - note.y;
             captureGroupDragOrigins(worldPos);
-            el.setPointerCapture(e.pointerId);
-            if (!editingTextNoteId) {
+
+            if (selectionChanged) {
               renderNodes();
               renderDrawings();
-              renderTexts();
-            }
-          });
-
-          el.addEventListener('pointermove', (e) => {
-            if (!draggingText || draggingText.id !== note.id) return;
-            const moveDist = Math.hypot(e.clientX - textDragStartScreen.x, e.clientY - textDragStartScreen.y);
-            if (!hasMovedText && moveDist < 4) return;
-            hasMovedText = true;
-
-            const worldPos = screenToWorld(e.clientX, e.clientY);
-            if (getTotalSelectedCount() > 1 && groupDragOrigins) {
-              applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
-            } else {
-              note.x = worldPos.x - textDragOffset.x;
-              note.y = worldPos.y - textDragOffset.y;
-              el.style.left = `${note.x}px`;
-              el.style.top = `${note.y}px`;
-            }
-          });
-
-          el.addEventListener('pointerup', () => {
-            if (draggingText && draggingText.id === note.id) {
-              draggingText = null;
-              groupDragOrigins = null;
-              if (hasMovedText) {
-                if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
-                saveState();
-              }
-              pendingDragSnapshot = null;
+              textsLayer.querySelectorAll('.text-note').forEach(item => {
+                item.classList.toggle('selected', selectedTextIds.has(item.dataset.id));
+              });
             }
           });
 
@@ -2069,6 +2100,7 @@
             updateGroupSelectionControls();
 
             draggingDrawing = dr;
+            draggingDrawingEl = g;
             hasMovedDrawing = false;
             pendingDragSnapshot = createSnapshot();
             drawingDragStartScreen = { x: e.clientX, y: e.clientY };
@@ -2076,39 +2108,12 @@
             drawingDragOffset.x = worldPos.x - (dr.x || 0);
             drawingDragOffset.y = worldPos.y - (dr.y || 0);
             captureGroupDragOrigins(worldPos);
-            g.setPointerCapture(e.pointerId);
 
             renderNodes();
             renderTexts();
-            renderDrawings();
-          });
-
-          g.addEventListener('pointermove', (e) => {
-            if (!draggingDrawing || draggingDrawing.id !== dr.id) return;
-            const moveDist = Math.hypot(e.clientX - drawingDragStartScreen.x, e.clientY - drawingDragStartScreen.y);
-            if (!hasMovedDrawing && moveDist < 4) return;
-            hasMovedDrawing = true;
-
-            const worldPos = screenToWorld(e.clientX, e.clientY);
-            if (getTotalSelectedCount() > 1 && groupDragOrigins && !drawMode) {
-              applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
-            } else {
-              dr.x = worldPos.x - drawingDragOffset.x;
-              dr.y = worldPos.y - drawingDragOffset.y;
-              g.setAttribute('transform', `translate(${dr.x}, ${dr.y})`);
-            }
-          });
-
-          g.addEventListener('pointerup', () => {
-            if (draggingDrawing && draggingDrawing.id === dr.id) {
-              draggingDrawing = null;
-              groupDragOrigins = null;
-              if (hasMovedDrawing) {
-                if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
-                saveState();
-              }
-              pendingDragSnapshot = null;
-            }
+            drawingsGroup.querySelectorAll('.drawing-group').forEach(item => {
+              item.classList.toggle('selected', selectedDrawingIds.has(item.dataset.id));
+            });
           });
 
           drawingsGroup.appendChild(g);
@@ -2265,7 +2270,7 @@
 
           // Перетаскивание папки (только при нажатии на корпус папки, не на текст)
           el.addEventListener('pointerdown', (e) => {
-            if (drawMode) return;
+            if (drawMode || isEditingTitle || isEditingDesc) return;
             if (
               e.target.closest('.node-btn') ||
               e.target.closest('.folder-title') ||
@@ -2297,6 +2302,7 @@
               return;
             }
 
+            const selectionChanged = !selectedNodeIds.has(node.id) || getTotalSelectedCount() !== 1;
             if (!selectedNodeIds.has(node.id)) {
               selectSingleNode(node.id);
             }
@@ -2312,10 +2318,13 @@
             dragOffset.y = worldPos.y - node.y;
             captureGroupDragOrigins(worldPos);
             el.setPointerCapture(e.pointerId);
-            if (!inlineEditing) {
+
+            if (selectionChanged && !inlineEditing) {
               renderTexts();
               renderDrawings();
-              renderNodes();
+              nodesLayer.querySelectorAll('.folder-node').forEach(item => {
+                item.classList.toggle('selected', selectedNodeIds.has(item.dataset.id));
+              });
             }
           });
 
@@ -2719,6 +2728,39 @@
       });
 
       window.addEventListener('pointermove', (e) => {
+        if (draggingText && draggingTextEl) {
+          const moveDist = Math.hypot(e.clientX - textDragStartScreen.x, e.clientY - textDragStartScreen.y);
+          if (!hasMovedText && moveDist < 4) return;
+          hasMovedText = true;
+
+          const worldPos = screenToWorld(e.clientX, e.clientY);
+          if (getTotalSelectedCount() > 1 && groupDragOrigins) {
+            applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
+          } else {
+            draggingText.x = worldPos.x - textDragOffset.x;
+            draggingText.y = worldPos.y - textDragOffset.y;
+            draggingTextEl.style.left = `${draggingText.x}px`;
+            draggingTextEl.style.top = `${draggingText.y}px`;
+          }
+          return;
+        }
+
+        if (draggingDrawing && draggingDrawingEl) {
+          const moveDist = Math.hypot(e.clientX - drawingDragStartScreen.x, e.clientY - drawingDragStartScreen.y);
+          if (!hasMovedDrawing && moveDist < 4) return;
+          hasMovedDrawing = true;
+
+          const worldPos = screenToWorld(e.clientX, e.clientY);
+          if (getTotalSelectedCount() > 1 && groupDragOrigins && !drawMode) {
+            applyGroupDragDelta(worldPos.x - groupDragStartWorld.x, worldPos.y - groupDragStartWorld.y);
+          } else {
+            draggingDrawing.x = worldPos.x - drawingDragOffset.x;
+            draggingDrawing.y = worldPos.y - drawingDragOffset.y;
+            draggingDrawingEl.setAttribute('transform', `translate(${draggingDrawing.x}, ${draggingDrawing.y})`);
+          }
+          return;
+        }
+
         if (isMarqueeSelecting) {
           const left = Math.min(marqueeStartScreen.x, e.clientX);
           const top = Math.min(marqueeStartScreen.y, e.clientY);
@@ -2759,6 +2801,30 @@
       });
 
       window.addEventListener('pointerup', (e) => {
+        if (draggingText) {
+          draggingText = null;
+          draggingTextEl = null;
+          groupDragOrigins = null;
+          if (hasMovedText) {
+            if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
+            saveState();
+          }
+          pendingDragSnapshot = null;
+          return;
+        }
+
+        if (draggingDrawing) {
+          draggingDrawing = null;
+          draggingDrawingEl = null;
+          groupDragOrigins = null;
+          if (hasMovedDrawing) {
+            if (pendingDragSnapshot) pushHistory(pendingDragSnapshot);
+            saveState();
+          }
+          pendingDragSnapshot = null;
+          return;
+        }
+
         if (isMarqueeSelecting) {
           isMarqueeSelecting = false;
           selectionMarquee.style.display = 'none';
