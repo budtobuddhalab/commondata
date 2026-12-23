@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>КодМастер — лаборатория кода</title>
+  <style>
+    :root {
+      --bg-gradient: radial-gradient(circle at 15% 18%, #e2e8f0 0%, transparent 48%),
+                     radial-gradient(circle at 85% 20%, #e5e7eb 0%, transparent 45%),
+                     radial-gradient(circle at 50% 88%, #cbd5e1 0%, transparent 52%),
+                     linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      --glass-bg: rgba(255, 255, 255, 0.68);
+      --glass-bg-strong: rgba(255, 255, 255, 0.88);
+      --glass-subtle: rgba(248, 250, 252, 0.56);
+      --glass-border: rgba(255, 255, 255, 0.85);
+      --border-line: rgba(148, 163, 184, 0.34);
+      --shadow-soft: 0 8px 32px rgba(15, 23, 42, 0.06);
+      --shadow-card: 0 4px 14px rgba(15, 23, 42, 0.04);
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --accent-dark: #334155;
+      --accent-dark-hover: #1e293b;
+      --danger: #b91c1c;
+      --danger-hover: #991b1b;
+      --msg-user-bg: rgba(226, 232, 240, 0.82);
+      --msg-ds-bg: rgba(255, 255, 255, 0.86);
+      --msg-claude-bg: rgba(241, 245, 249, 0.9);
+      --gutter-bg: rgba(241, 245, 249, 0.72);
+      --gutter-text: #64748b;
+      --code-bg: rgba(255, 255, 255, 0.84);
+      --search-hl: #fef08a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    /* Стеклянные контейнеры */
+    .glass-surface {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* Верхняя панель управления */
+    .topbar {
+      border-radius: 18px;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    /* Стеклянная плашка-кнопка «Код Мастер» слева сверху (без звёздочки) */
+    .brand-glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 245, 249, 0.65) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      user-select: none;
+    }
+
+    .brand-title-text {
+      font-family: "Consolas", "SF Mono", "Roboto Mono", monospace;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      color: #1e293b;
+    }
+
+    .brand-sub-pill {
+      background: rgba(148, 163, 184, 0.16);
+      color: #475569;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .api-key-group {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid var(--border-line);
+      border-radius: 999px;
+      padding: 4px 6px 4px 14px;
+      gap: 8px;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .api-key-group:focus-within {
+      border-color: rgba(71, 85, 105, 0.55);
+      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .api-key-group label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .api-key-group input {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 13px;
+      width: 175px;
+      outline: none;
+      font-family: "Consolas", monospace;
+    }
+
+    /* Капсульные кнопки с пастельными оттенками */
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 7px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    /* Объёмный графитово-серый стиль («+ Новый чат» и «Очистить окно») */
+    .btn-primary {
+      background: linear-gradient(180deg, #475569 0%, #334155 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(30, 41, 59, 0.18);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      box-shadow: 0 4px 12px rgba(30, 41, 59, 0.25);
+    }
+
+    /* Нежный пастельно-голубой («Сохранить» ключ, «Спросить DeepSeek») */
+    .btn-pastel-blue {
+      background: linear-gradient(180deg, rgba(224, 242, 254, 0.92) 0%, rgba(186, 230, 253, 0.78) 100%);
+      color: #0369a1;
+      border-color: rgba(125, 211, 252, 0.65);
+      box-shadow: 0 2px 6px rgba(14, 116, 144, 0.08);
+    }
+    .btn-pastel-blue:hover:not(:disabled) {
+      background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+      border-color: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 4px 10px rgba(14, 116, 144, 0.14);
+    }
+
+    /* Мягкий пастельно-мятный («Написать код») */
+    .btn-pastel-mint {
+      background: linear-gradient(180deg, rgba(209, 250, 229, 0.92) 0%, rgba(167, 243, 208, 0.76) 100%);
+      color: #065f46;
+      border-color: rgba(110, 231, 183, 0.65);
+      box-shadow: 0 2px 6px rgba(6, 95, 70, 0.08);
+    }
+    .btn-pastel-mint:hover:not(:disabled) {
+      background: linear-gradient(180deg, #d1fae5 0%, #a7f3d0 100%);
+      border-color: rgba(52, 211, 153, 0.85);
+      box-shadow: 0 4px 10px rgba(6, 95, 70, 0.14);
+    }
+
+    /* Спокойный пастельно-лавандовый («База знаний / Правила проекта») */
+    .btn-pastel-lavender {
+      background: linear-gradient(180deg, rgba(237, 233, 254, 0.92) 0%, rgba(221, 214, 254, 0.78) 100%);
+      color: #5b21b6;
+      border-color: rgba(196, 181, 253, 0.65);
+      box-shadow: 0 2px 6px rgba(91, 33, 182, 0.08);
+    }
+    .btn-pastel-lavender:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ede9fe 0%, #ddd6fe 100%);
+      border-color: rgba(167, 139, 250, 0.85);
+      box-shadow: 0 4px 10px rgba(91, 33, 182, 0.14);
+    }
+
+    /* Тёплый пастельно-песочный / кремовый («Скопировать код») */
+    .btn-pastel-sand {
+      background: linear-gradient(180deg, rgba(254, 243, 199, 0.92) 0%, rgba(253, 230, 138, 0.74) 100%);
+      color: #92400e;
+      border-color: rgba(252, 211, 77, 0.65);
+      box-shadow: 0 2px 6px rgba(146, 64, 14, 0.08);
+    }
+    .btn-pastel-sand:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+      border-color: rgba(251, 191, 36, 0.85);
+      box-shadow: 0 4px 10px rgba(146, 64, 14, 0.14);
+    }
+
+    .btn-light {
+      background: rgba(255, 255, 255, 0.68);
+      color: var(--text-main);
+      border-color: var(--border-line);
+    }
+    .btn-light:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.96);
+      border-color: rgba(100, 116, 139, 0.45);
+    }
+
+    .btn-danger {
+      background: rgba(254, 226, 226, 0.88);
+      color: var(--danger);
+      border-color: rgba(252, 165, 165, 0.65);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 5px 12px;
+      font-size: 12px;
+    }
+
+    /* Панель вкладок проектов */
+    .tabs-bar {
+      border-radius: 16px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    .new-chat-btn {
+      flex-shrink: 0;
+    }
+
+    .tabs-list {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex: 1;
+      padding: 2px 0;
+    }
+
+    .tab-item {
+      background: rgba(255, 255, 255, 0.46);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      max-width: 230px;
+      user-select: none;
+      transition: all 0.18s ease;
+    }
+
+    .tab-item:hover {
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--text-main);
+    }
+
+    .tab-item.active {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: rgba(100, 116, 139, 0.35);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      font-weight: 600;
+    }
+
+    .tab-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tab-edit, .tab-close {
+      font-size: 11px;
+      color: #94a3b8;
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-edit:hover {
+      background: rgba(100, 116, 139, 0.16);
+      color: #0f172a;
+    }
+
+    .tab-close:hover {
+      background: rgba(185, 28, 28, 0.14);
+      color: var(--danger);
+    }
+
+    /* Основная рабочая область */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      width: 100%;
+      gap: 10px;
+    }
+
+    /* Левая панель: DeepSeek (чат) */
+    .chat-pane {
+      width: 41%;
+      min-width: 320px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .pane-header {
+      padding: 11px 16px;
+      background: var(--glass-subtle);
+      border-bottom: 1px solid var(--border-line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      padding: 12px 15px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.55;
+      max-width: 92%;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(10px);
+    }
+
+    .msg.user {
+      background: var(--msg-user-bg);
+      border: 1px solid rgba(148, 163, 184, 0.42);
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+      color: #0f172a;
+    }
+
+    .msg.deepseek {
+      background: var(--msg-ds-bg);
+      align-self: flex-start;
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.claude-log {
+      background: var(--msg-claude-bg);
+      align-self: flex-start;
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      font-size: 13px;
+      color: #334155;
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-author {
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      letter-spacing: 0.3px;
+      color: var(--text-muted);
+    }
+
+    .chat-input-area {
+      border-top: 1px solid var(--border-line);
+      padding: 12px;
+      background: var(--glass-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-input-area textarea {
+      width: 100%;
+      height: 76px;
+      resize: vertical;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--border-line);
+      border-radius: 14px;
+      padding: 10px 13px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .chat-input-area textarea:focus {
+      background: #ffffff;
+      border-color: rgba(71, 85, 105, 0.55);
+      box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
+    }
+
+    .chat-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chat-actions-left, .chat-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Правая панель: Редактор кода Notepad++ / Предпросмотр */
+    .editor-pane {
+      flex: 1;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .editor-toolbar {
+      padding: 8px 14px;
+      background: var(--glass-subtle);
+      border-bottom: 1px solid var(--border-line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Индикатор работы холста (документ со звёздочкой + вращающееся полупрозрачное кольцо) */
+    .canvas-spinner-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    .canvas-spinner-ring {
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: rgba(71, 85, 105, 0.75);
+      border-right-color: rgba(148, 163, 184, 0.45);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .canvas-spinner-wrap.active .canvas-spinner-ring {
+      opacity: 1;
+      animation: spinLoader 0.95s linear infinite;
+    }
+
+    .canvas-spinner-wrap.active {
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 10px rgba(148, 163, 184, 0.35);
+      color: #0f172a;
+    }
+
+    @keyframes spinLoader {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Переключатели (Модель кода и Режим Код/Предпросмотр) в сером стиле */
+    .segmented-switch {
+      display: inline-flex;
+      background: rgba(226, 232, 240, 0.65);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border-line);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 999px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.18s ease;
+    }
+
+    .seg-btn:hover:not(.active) {
+      color: #1e293b;
+    }
+
+    .seg-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--border-line);
+      border-radius: 999px;
+      padding: 2px 6px 2px 12px;
+      gap: 4px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .search-box:focus-within {
+      background: #ffffff;
+      border-color: rgba(71, 85, 105, 0.5);
+    }
+
+    .search-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 12px;
+      width: 125px;
+      color: var(--text-main);
+    }
+
+    .search-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 34px;
+      text-align: center;
+    }
+
+    .search-nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-nav-btn:hover {
+      background: rgba(148, 163, 184, 0.22);
+      color: var(--text-main);
+    }
+
+    /* Редактор в стиле Notepad++ (нумерация строк + подсветка + редактирование) */
+    .npp-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      background: var(--code-bg);
+    }
+
+    .npp-gutter {
+      width: 52px;
+      background: var(--gutter-bg);
+      color: var(--gutter-text);
+      border-right: 1px solid var(--border-line);
+      padding: 14px 8px 14px 4px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 21px;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .npp-editor-wrap {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .npp-highlight, .npp-textarea {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 21px;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      border: none;
+      outline: none;
+    }
+
+    .npp-highlight {
+      pointer-events: none;
+      color: #0f172a;
+      background: transparent;
+      z-index: 1;
+    }
+
+    .npp-textarea {
+      color: transparent;
+      background: transparent;
+      caret-color: #0f172a;
+      resize: none;
+      z-index: 2;
+    }
+
+    .npp-textarea::selection {
+      background: rgba(100, 116, 139, 0.24);
+    }
+
+    /* Цвета подсветки синтаксиса в стиле Notepad++ (Default Light) */
+    .tok-tag { color: #0000ff; font-weight: 600; }
+    .tok-attr { color: #ff0000; }
+    .tok-str { color: #800080; }
+    .tok-comm { color: #008000; font-style: italic; }
+    .tok-kw { color: #0000ff; font-weight: 700; }
+    .tok-num { color: #ff8000; }
+    .tok-search { background-color: var(--search-hl); border-bottom: 2px solid #eab308; border-radius: 2px; }
+
+    /* Предпросмотр */
+    .preview-container {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.94);
+    }
+
+    .preview-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #ffffff;
+    }
+
+    .python-readonly-view {
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      overflow: auto;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 21px;
+      background: rgba(248, 250, 252, 0.92);
+      color: #0f172a;
+      white-space: pre;
+    }
+
+    .python-banner {
+      background: rgba(241, 245, 249, 0.95);
+      color: #334155;
+      padding: 8px 14px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--border-line);
+      font-weight: 500;
+    }
+
+    /* Статусная строка снизу */
+    .statusbar {
+      border-radius: 14px;
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Модальные окна в стеклянном стиле */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.3);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid #ffffff;
+      border-radius: 22px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: #0f172a;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .modal-body textarea {
+      width: 100%;
+      height: 260px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--border-line);
+      border-radius: 14px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal-body textarea:focus {
+      border-color: #475569;
+      background: #ffffff;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      background: rgba(248, 250, 252, 0.65);
+      border-top: 1px solid var(--border-line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Всплывающее уведомление */
+    .toast {
+      position: fixed;
+      bottom: 44px;
+      right: 22px;
+      background: rgba(30, 41, 59, 0.9);
+      backdrop-filter: blur(12px);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Скроллбары */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.42);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.62);
+    }
+
+    /* Адаптивность для планшетов и смартфонов */
+    @media (max-width: 860px) {
+      body {
+        padding: 6px;
+        gap: 6px;
+      }
+      .workspace {
+        flex-direction: column;
+        gap: 6px;
+      }
+      .chat-pane {
+        width: 100%;
+        height: 48%;
+      }
+      .editor-pane {
+        height: 52%;
+      }
+      .api-key-group input {
+        width: 120px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Верхняя шапка -->
+  <header class="topbar glass-surface">
+    <div class="brand-glass-pill">
+      <span class="brand-title-text">Код Мастер</span>
+      <span class="brand-sub-pill">Лаборатория кода</span>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="api-key-group">
+        <label for="apiKeyInput">Ввести ключ Прокси АПИ:</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-..." autocomplete="off">
+        <button class="btn btn-pastel-blue btn-sm" id="saveKeyBtn">Сохранить</button>
+      </div>
+      <button class="btn btn-pastel-lavender btn-sm" id="openRulesBtn">База знаний / Правила проекта</button>
+    </div>
+  </header>
+
+  <!-- Панель вкладок проектов -->
+  <nav class="tabs-bar glass-surface">
+    <button class="btn btn-primary btn-sm new-chat-btn" id="newChatBtn">+ Новый чат</button>
+    <div class="tabs-list" id="tabsList"></div>
+  </nav>
+
+  <!-- Основная рабочая область -->
+  <main class="workspace">
+    <!-- Левая колонка: DeepSeek (чат) -->
+    <section class="chat-pane glass-surface">
+      <div class="pane-header">
+        <span>DeepSeek (чат)</span>
+      </div>
+
+      <div class="chat-messages" id="chatMessages"></div>
+
+      <div class="chat-input-area">
+        <textarea id="userPromptInput" placeholder="Опиши задачу для DeepSeek или дай команду для написания кода..."></textarea>
+        <div class="chat-actions">
+          <div class="chat-actions-left">
+            <button class="btn btn-pastel-blue btn-sm" id="sendDeepSeekBtn">Спросить DeepSeek</button>
+            <button class="btn btn-pastel-mint btn-sm" id="runClaudeBtn">Написать код</button>
+          </div>
+          <div class="chat-actions-right">
+            <button class="btn btn-light btn-sm" id="stopGenBtn" style="display:none;">Стоп</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Правая колонка: Окно кода Notepad++ / Предпросмотр -->
+    <section class="editor-pane glass-surface">
+      <div class="editor-toolbar">
+        <div class="toolbar-group">
+          <!-- Вращающийся полупрозрачный индикатор генерации кода -->
+          <div class="canvas-spinner-wrap" id="canvasSpinner" title="Индикатор работы редактора кода">
+            <div class="canvas-spinner-ring"></div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="M16 14l.7 1.5L18.2 16l-1.5.7L16 18.2l-.7-1.5L13.8 16l1.5-.7z" fill="currentColor" stroke="none"></path>
+            </svg>
+          </div>
+
+          <!-- Переключатель модели для написания кода -->
+          <div class="segmented-switch" title="Выбор нейросети для написания кода">
+            <button class="seg-btn active" id="modelClaudeBtn">Claude</button>
+            <button class="seg-btn" id="modelDeepSeekProBtn">DeepSeek V4 Pro</button>
+          </div>
+
+          <!-- Переключатель режима Код / Предпросмотр -->
+          <div class="segmented-switch">
+            <button class="seg-btn active" id="modeCodeBtn">Код</button>
+            <button class="seg-btn" id="modePreviewBtn">Предпросмотр</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="search-box" id="searchBox">
+            <input type="text" id="codeSearchInput" placeholder="Поиск по коду...">
+            <span class="search-count" id="searchCount">0/0</span>
+            <button class="search-nav-btn" id="searchPrevBtn" title="Найти выше">▲</button>
+            <button class="search-nav-btn" id="searchNextBtn" title="Найти ниже">▼</button>
+          </div>
+          <button class="btn btn-pastel-sand btn-sm" id="copyCodeBtn">Скопировать код</button>
+          <button class="btn btn-primary btn-sm" id="clearCodeBtn">Очистить окно</button>
+        </div>
+      </div>
+
+      <!-- Режим редактора Notepad++ -->
+      <div class="npp-container" id="nppContainer">
+        <div class="npp-gutter" id="nppGutter">1</div>
+        <div class="npp-editor-wrap">
+          <pre class="npp-highlight" id="nppHighlight" aria-hidden="true"></pre>
+          <textarea class="npp-textarea" id="nppTextarea" spellcheck="false" wrap="off" placeholder="Здесь появится код. Вы также можете вставить или править код руками..."></textarea>
+        </div>
+      </div>
+
+      <!-- Режим предпросмотра -->
+      <div class="preview-container" id="previewContainer">
+        <div class="python-banner" id="pythonBanner" style="display:none;">
+          Обнаружен скрипт на Python: визуальный запуск в браузере недоступен, отображается только текст кода.
+        </div>
+        <iframe class="preview-iframe" id="previewIframe" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+        <pre class="python-readonly-view" id="pythonReadonlyView" style="display:none;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Нижняя строка состояния -->
+  <footer class="statusbar glass-surface">
+    <span id="statusText">Готово к работе. Ключ хранится только в вашем браузере.</span>
+    <span id="codeStats">Строк: 1 | Символов: 0</span>
+  </footer>
+
+  <!-- Модальное окно: База знаний / Правила проекта -->
+  <div class="modal-backdrop" id="rulesModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>База знаний / Правила проекта</span>
+        <button class="btn btn-light btn-sm" id="closeRulesX">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:#475569;">
+          Впишите сюда общие правила поведения, чек-листы и требования. Сайт автоматически подставляет этот текст в каждый новый и существующий чат для всех моделей.
+        </p>
+        <textarea id="globalRulesTextarea" placeholder="Например: Пиши чистый код в одном файле index.html. Всегда сохраняй рабочий функционал..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-light" id="cancelRulesBtn">Закрыть</button>
+        <button class="btn btn-pastel-blue" id="saveRulesBtn">Сохранить правила</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно переименования вкладки -->
+  <div class="modal-backdrop" id="renameModal">
+    <div class="modal-card" style="max-width: 400px;">
+      <div class="modal-header">
+        <span>Название проекта</span>
+        <button class="btn btn-light btn-sm" id="closeRenameX">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="renameInput" style="width:100%; padding:10px 14px; border:1px solid rgba(148,163,184,0.4); border-radius:12px; font-size:14px; outline:none;">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-light" id="cancelRenameBtn">Отмена</button>
+        <button class="btn btn-pastel-blue" id="confirmRenameBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно подтверждения удаления чата -->
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal-card" style="max-width: 420px;">
+      <div class="modal-header">
+        <span>Удаление проекта</span>
+        <button class="btn btn-light btn-sm" id="closeDeleteX">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Вы действительно хотите удалить вкладку <strong id="deleteChatName"></strong>? История переписки и код этого чата будут полностью удалены из памяти браузера.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-light" id="cancelDeleteBtn">Отмена</button>
+        <button class="btn btn-danger" id="confirmDeleteBtn">Удалить навсегда</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Уведомление -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function() {
+      // Конфигурация ProxyAPI и моделей
+      const PROXY_API_URL = "https://api.proxyapi.ru/v1/chat/completions";
+      const MODEL_CHAT_DS = "deepseek/deepseek-v4.1-flash-1214";
+      const CODE_MODELS = {
+        claude: {
+          id: "anthropic/claude-sonnet-5-5",
+          label: "Claude",
+          maxTokens: 64000
+        },
+        deepseekPro: {
+          id: "deepseek/deepseek-v4-pro",
+          label: "DeepSeek V4 Pro",
+          maxTokens: 128000
+        }
+      };
+
+      const SYSTEM_ROLE_DEEPSEEK =
+        "Ты — ИИ-помощник DeepSeek в лаборатории кода КодМастер. " +
+        "Отвечай максимально кратко, простым и понятным человеческим языком, без воды и сложных технических терминов. " +
+        "Твоя задача — уточнить требования пользователя, разложить задачу по шагам и помочь сформулировать точное задание. " +
+        "Не пиши длинные полотна кода — этим занимается генератор кода в правом окне. Делай всё максимально точно с первого раза.";
+
+      const SYSTEM_ROLE_CODER =
+        "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
+        "Твоя задача — выдавать ТОЛЬКО полный, чистый, рабочий код без сокращений, пропусков и комментариев вроде '// остальной код здесь'. " +
+        "Не пиши вступительных и заключительных пояснений в ответе — возвращай сразу готовый код (если это веб-страница, делай единый самодостаточный HTML-файл со встроенными CSS и JS). " +
+        "Выдавай весь необходимый объём кода полностью без обрезки. Делай всё максимально точно с первого раза, чтобы ручные правки были минимальны.";
+
+      // Долгая память в браузере на базе IndexedDB
+      const DB_NAME = "KodMasterDB";
+      const DB_VERSION = 1;
+      const STORE_CHATS = "chats";
+      const STORE_SETTINGS = "settings";
+
+      let db = null;
+      let chats = [];
+      let activeChatId = null;
+      let globalRules = "";
+      let apiKey = "";
+      let currentMode = "code"; // 'code' | 'preview'
+      let selectedCodeModel = "claude"; // 'claude' | 'deepseekPro'
+      let abortController = null;
+      let renameTargetId = null;
+      let deleteTargetId = null;
+      let searchMatches = [];
+      let currentMatchIdx = -1;
+
+      // DOM элементы
+      const apiKeyInput = document.getElementById("apiKeyInput");
+      const saveKeyBtn = document.getElementById("saveKeyBtn");
+      const openRulesBtn = document.getElementById("openRulesBtn");
+      const newChatBtn = document.getElementById("newChatBtn");
+      const tabsList = document.getElementById("tabsList");
+      const chatMessages = document.getElementById("chatMessages");
+      const userPromptInput = document.getElementById("userPromptInput");
+      const sendDeepSeekBtn = document.getElementById("sendDeepSeekBtn");
+      const runClaudeBtn = document.getElementById("runClaudeBtn");
+      const stopGenBtn = document.getElementById("stopGenBtn");
+
+      const canvasSpinner = document.getElementById("canvasSpinner");
+      const modelClaudeBtn = document.getElementById("modelClaudeBtn");
+      const modelDeepSeekProBtn = document.getElementById("modelDeepSeekProBtn");
+
+      const modeCodeBtn = document.getElementById("modeCodeBtn");
+      const modePreviewBtn = document.getElementById("modePreviewBtn");
+      const searchBox = document.getElementById("searchBox");
+      const codeSearchInput = document.getElementById("codeSearchInput");
+      const searchCount = document.getElementById("searchCount");
+      const searchPrevBtn = document.getElementById("searchPrevBtn");
+      const searchNextBtn = document.getElementById("searchNextBtn");
+      const copyCodeBtn = document.getElementById("copyCodeBtn");
+      const clearCodeBtn = document.getElementById("clearCodeBtn");
+
+      const nppContainer = document.getElementById("nppContainer");
+      const nppGutter = document.getElementById("nppGutter");
+      const nppHighlight = document.getElementById("nppHighlight");
+      const nppTextarea = document.getElementById("nppTextarea");
+
+      const previewContainer = document.getElementById("previewContainer");
+      const pythonBanner = document.getElementById("pythonBanner");
+      const previewIframe = document.getElementById("previewIframe");
+      const pythonReadonlyView = document.getElementById("pythonReadonlyView");
+
+      const statusText = document.getElementById("statusText");
+      const codeStats = document.getElementById("codeStats");
+      const toastEl = document.getElementById("toast");
+
+      // Модальные окна
+      const rulesModal = document.getElementById("rulesModal");
+      const globalRulesTextarea = document.getElementById("globalRulesTextarea");
+      const renameModal = document.getElementById("renameModal");
+      const renameInput = document.getElementById("renameInput");
+      const deleteModal = document.getElementById("deleteModal");
+      const deleteChatName = document.getElementById("deleteChatName");
+
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add("show");
+        clearTimeout(toastEl._timer);
+        toastEl._timer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      // Инициализация IndexedDB
+      function initDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains(STORE_CHATS)) {
+              database.createObjectStore(STORE_CHATS, { keyPath: "id" });
+            }
+            if (!database.objectStoreNames.contains(STORE_SETTINGS)) {
+              database.createObjectStore(STORE_SETTINGS, { keyPath: "key" });
+            }
+          };
+          req.onsuccess = (e) => {
+            db = e.target.result;
+            resolve();
+          };
+          req.onerror = (e) => reject(e.target.error);
+        });
+      }
+
+      function dbGetAllChats() {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_CHATS, "readonly");
+          const store = tx.objectStore(STORE_CHATS);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbSaveChat(chat) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_CHATS, "readwrite");
+          const store = tx.objectStore(STORE_CHATS);
+          const req = store.put(chat);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbDeleteChat(chatId) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_CHATS, "readwrite");
+          const store = tx.objectStore(STORE_CHATS);
+          const req = store.delete(chatId);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetSetting(key) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_SETTINGS, "readonly");
+          const store = tx.objectStore(STORE_SETTINGS);
+          const req = store.get(key);
+          req.onsuccess = () => resolve(req.result ? req.result.value : "");
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbSaveSetting(key, value) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_SETTINGS, "readwrite");
+          const store = tx.objectStore(STORE_SETTINGS);
+          const req = store.put({ key, value });
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function getActiveChat() {
+        return chats.find(c => c.id === activeChatId) || null;
+      }
+
+      // Выбор модели кода в правом окне
+      async function selectCodeModel(modelKey) {
+        selectedCodeModel = modelKey;
+        if (modelKey === "claude") {
+          modelClaudeBtn.classList.add("active");
+          modelDeepSeekProBtn.classList.remove("active");
+        } else {
+          modelDeepSeekProBtn.classList.add("active");
+          modelClaudeBtn.classList.remove("active");
+        }
+        await dbSaveSetting("selectedCodeModel", selectedCodeModel);
+      }
+
+      modelClaudeBtn.addEventListener("click", () => selectCodeModel("claude"));
+      modelDeepSeekProBtn.addEventListener("click", () => selectCodeModel("deepseekPro"));
+
+      async function createNewChat(customTitle) {
+        const idx = chats.length + 1;
+        const chat = {
+          id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          title: customTitle || ("Проект №" + idx),
+          createdAt: Date.now(),
+          messages: [
+            {
+              role: "deepseek",
+              text: "Привет! Опиши задачу простыми словами. Я помогу уточнить детали, а выбранная модель в правом окне напишет полный рабочий код."
+            }
+          ],
+          code: ""
+        };
+        chats.push(chat);
+        activeChatId = chat.id;
+        await dbSaveChat(chat);
+        await dbSaveSetting("activeChatId", activeChatId);
+        renderTabs();
+        loadActiveChatToUI();
+      }
+
+      // Отрисовка вкладок
+      function renderTabs() {
+        tabsList.innerHTML = "";
+        chats.forEach(chat => {
+          const tab = document.createElement("div");
+          tab.className = "tab-item" + (chat.id === activeChatId ? " active" : "");
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "tab-title";
+          titleSpan.textContent = chat.title;
+          titleSpan.title = chat.title;
+
+          const editBtn = document.createElement("span");
+          editBtn.className = "tab-edit";
+          editBtn.textContent = "✎";
+          editBtn.title = "Переименовать проект";
+          editBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            renameTargetId = chat.id;
+            renameInput.value = chat.title;
+            renameModal.classList.add("open");
+            renameInput.focus();
+          });
+
+          const closeBtn = document.createElement("span");
+          closeBtn.className = "tab-close";
+          closeBtn.textContent = "✕";
+          closeBtn.title = "Удалить чат и очистить память";
+          closeBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteTargetId = chat.id;
+            deleteChatName.textContent = "«" + chat.title + "»";
+            deleteModal.classList.add("open");
+          });
+
+          tab.appendChild(titleSpan);
+          tab.appendChild(editBtn);
+          tab.appendChild(closeBtn);
+
+          tab.addEventListener("click", async () => {
+            if (activeChatId === chat.id) return;
+            activeChatId = chat.id;
+            await dbSaveSetting("activeChatId", activeChatId);
+            renderTabs();
+            loadActiveChatToUI();
+          });
+
+          tabsList.appendChild(tab);
+        });
+      }
+
+      // Загрузка выбранного чата в интерфейс
+      function loadActiveChatToUI() {
+        const chat = getActiveChat();
+        if (!chat) return;
+
+        renderMessages(chat.messages);
+        nppTextarea.value = chat.code || "";
+        updateEditorVisuals();
+        performSearch();
+
+        if (currentMode === "preview") {
+          renderPreview();
+        }
+      }
+
+      function renderMessages(messages) {
+        chatMessages.innerHTML = "";
+        messages.forEach(m => {
+          const div = document.createElement("div");
+          div.className = "msg " + m.role;
+
+          const author = document.createElement("div");
+          author.className = "msg-author";
+          if (m.role === "user") author.textContent = "Вы";
+          else if (m.role === "deepseek") author.textContent = "DeepSeek";
+          else author.textContent = "Редактор кода";
+
+          const body = document.createElement("div");
+          body.textContent = m.text;
+
+          div.appendChild(author);
+          div.appendChild(body);
+          chatMessages.appendChild(div);
+        });
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      // Подсветка синтаксиса в стиле Notepad++ и нумерация строк
+      function escapeHTML(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function highlightSyntax(code) {
+        let escaped = escapeHTML(code);
+
+        // Подсветка комментариев (HTML, JS/C, Python)
+        escaped = escaped.replace(/(&lt;!--[\s\S]*?--&gt;|\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*)/g, '<span class="tok-comm">$1</span>');
+
+        // Подсветка строк
+        escaped = escaped.replace(/(".*?"|'.*?'|`[\s\S]*?`)/g, '<span class="tok-str">$1</span>');
+
+        // Подсветка HTML-тегов
+        escaped = escaped.replace(/(&lt;\/?[a-zA-Z0-9\-]+)/g, '<span class="tok-tag">$1</span>');
+
+        // Подсветка ключевых слов JS и Python
+        escaped = escaped.replace(/\b(function|const|let|var|return|if|else|for|while|async|await|try|catch|def|class|import|from|print|True|False|None)\b/g, '<span class="tok-kw">$1</span>');
+
+        // Подсветка чисел
+        escaped = escaped.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+
+        // Подсветка совпадений поиска
+        const query = codeSearchInput.value;
+        if (query && query.length > 0) {
+          const safeQuery = escapeHTML(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          try {
+            const regex = new RegExp("(" + safeQuery + ")", "gi");
+            escaped = escaped.replace(/(<[^>]+>)|([^<]+)/g, (match, tag, text) => {
+              if (tag) return tag;
+              return text.replace(regex, '<span class="tok-search">$1</span>');
+            });
+          } catch (e) {}
+        }
+
+        if (escaped.endsWith("\n")) {
+          escaped += " ";
+        }
+        return escaped;
+      }
+
+      function updateEditorVisuals() {
+        const code = nppTextarea.value;
+        const linesCount = code.split("\n").length;
+
+        let gutterHtml = "";
+        for (let i = 1; i <= linesCount; i++) {
+          gutterHtml += i + "<br>";
+        }
+        nppGutter.innerHTML = gutterHtml;
+
+        nppHighlight.innerHTML = highlightSyntax(code);
+        codeStats.textContent = `Строк: ${linesCount} | Символов: ${code.length}`;
+      }
+
+      // Синхронизация прокрутки
+      nppTextarea.addEventListener("scroll", () => {
+        nppHighlight.scrollTop = nppTextarea.scrollTop;
+        nppHighlight.scrollLeft = nppTextarea.scrollLeft;
+        nppGutter.scrollTop = nppTextarea.scrollTop;
+      });
+
+      // Ручное редактирование кода с автосохранением
+      nppTextarea.addEventListener("input", async () => {
+        updateEditorVisuals();
+        performSearch(false);
+        const chat = getActiveChat();
+        if (chat) {
+          chat.code = nppTextarea.value;
+          await dbSaveChat(chat);
+        }
+      });
+
+      // Поддержка клавиши Tab в редакторе
+      nppTextarea.addEventListener("keydown", function(e) {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = this.selectionStart;
+          const end = this.selectionEnd;
+          this.value = this.value.substring(0, start) + "  " + this.value.substring(end);
+          this.selectionStart = this.selectionEnd = start + 2;
+          this.dispatchEvent(new Event("input"));
+        }
+      });
+
+      // Поиск по коду (как в Notepad++)
+      function performSearch(jumpToFirst = true) {
+        const query = codeSearchInput.value.toLowerCase();
+        const text = nppTextarea.value.toLowerCase();
+        searchMatches = [];
+        currentMatchIdx = -1;
+
+        if (query.length > 0) {
+          let pos = text.indexOf(query);
+          while (pos !== -1) {
+            searchMatches.push(pos);
+            pos = text.indexOf(query, pos + query.length);
+          }
+        }
+
+        updateEditorVisuals();
+
+        if (searchMatches.length === 0) {
+          searchCount.textContent = "0/0";
+        } else {
+          if (jumpToFirst) {
+            currentMatchIdx = 0;
+            selectMatch(currentMatchIdx);
+          } else {
+            searchCount.textContent = `${Math.max(1, currentMatchIdx + 1)}/${searchMatches.length}`;
+          }
+        }
+      }
+
+      function selectMatch(idx) {
+        if (searchMatches.length === 0) return;
+        const pos = searchMatches[idx];
+        const len = codeSearchInput.value.length;
+        nppTextarea.focus();
+        nppTextarea.setSelectionRange(pos, pos + len);
+
+        const linesBefore = nppTextarea.value.substring(0, pos).split("\n").length;
+        const targetScrollTop = Math.max(0, (linesBefore - 5) * 21);
+        nppTextarea.scrollTop = targetScrollTop;
+        nppHighlight.scrollTop = targetScrollTop;
+        nppGutter.scrollTop = targetScrollTop;
+
+        searchCount.textContent = `${idx + 1}/${searchMatches.length}`;
+      }
+
+      codeSearchInput.addEventListener("input", () => performSearch(true));
+      codeSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          searchNextBtn.click();
+        }
+      });
+
+      searchNextBtn.addEventListener("click", () => {
+        if (searchMatches.length === 0) return;
+        currentMatchIdx = (currentMatchIdx + 1) % searchMatches.length;
+        selectMatch(currentMatchIdx);
+      });
+
+      searchPrevBtn.addEventListener("click", () => {
+        if (searchMatches.length === 0) return;
+        currentMatchIdx = (currentMatchIdx - 1 + searchMatches.length) % searchMatches.length;
+        selectMatch(currentMatchIdx);
+      });
+
+      // Определение языка кода (Python vs Web HTML/UI)
+      function isPythonCode(code) {
+        const trimmed = code.trim();
+        if (!trimmed) return false;
+        const hasHtml = /<!DOCTYPE html|<html|<body|<div|<script|<style/i.test(trimmed);
+        if (hasHtml) return false;
+        const pyPatterns = /(^|\n)\s*(def\s+\w+\s*\(|import\s+\w+|from\s+\w+\s+import|if\s+__name__\s*==\s*['"]__main__['"]|print\s*\(|elif\s+)/;
+        return pyPatterns.test(trimmed);
+      }
+
+      // Переключение между режимом кода и визуальным предпросмотром
+      function switchMode(mode) {
+        currentMode = mode;
+        if (mode === "code") {
+          modeCodeBtn.classList.add("active");
+          modePreviewBtn.classList.remove("active");
+          nppContainer.style.display = "flex";
+          previewContainer.style.display = "none";
+          searchBox.style.display = "flex";
+        } else {
+          modePreviewBtn.classList.add("active");
+          modeCodeBtn.classList.remove("active");
+          nppContainer.style.display = "none";
+          previewContainer.style.display = "flex";
+          searchBox.style.display = "none";
+          renderPreview();
+        }
+      }
+
+      function renderPreview() {
+        const code = nppTextarea.value;
+        if (isPythonCode(code)) {
+          pythonBanner.style.display = "block";
+          previewIframe.style.display = "none";
+          pythonReadonlyView.style.display = "block";
+          pythonReadonlyView.textContent = code;
+        } else {
+          pythonBanner.style.display = "none";
+          pythonReadonlyView.style.display = "none";
+          previewIframe.style.display = "block";
+          previewIframe.srcdoc = code || "<div style='font-family:sans-serif;padding:24px;color:#64748b;'>Окно кода пустое. Напишите код или нажмите «Написать код» слева.</div>";
+        }
+      }
+
+      modeCodeBtn.addEventListener("click", () => switchMode("code"));
+      modePreviewBtn.addEventListener("click", () => switchMode("preview"));
+
+      // Управление кодом: Скопировать и Очистить
+      copyCodeBtn.addEventListener("click", () => {
+        const text = nppTextarea.value;
+        if (!text) {
+          showToast("Окно кода пустое — нечего копировать.");
+          return;
+        }
+        nppTextarea.select();
+        document.execCommand("copy");
+        window.getSelection().removeAllRanges();
+        showToast("Код скопирован в буфер обмена.");
+      });
+
+      clearCodeBtn.addEventListener("click", async () => {
+        nppTextarea.value = "";
+        updateEditorVisuals();
+        performSearch(false);
+        if (currentMode === "preview") renderPreview();
+        const chat = getActiveChat();
+        if (chat) {
+          chat.code = "";
+          await dbSaveChat(chat);
+        }
+        showToast("Окно кода очищено.");
+      });
+
+      // Очистка ответа от обёрток ```html ... ``` если модель их добавила
+      function stripMarkdownFences(rawText) {
+        let text = rawText.trim();
+        const fenceMatch = text.match(/^```[a-zA-Z0-9\-]*\r?\n([\s\S]*?)\r?\n```$/);
+        if (fenceMatch) {
+          return fenceMatch[1];
+        }
+        if (text.startsWith("```")) {
+          text = text.replace(/^```[a-zA-Z0-9\-]*\r?\n?/, "");
+          text = text.replace(/\r?\n?```$/, "");
+        }
+        return text;
+      }
+
+      // Аккуратная склейка стыка при автоматической дозаписи длинных файлов
+      function mergeCodeParts(existingCode, nextPartRaw) {
+        let nextPart = nextPartRaw.replace(/^```[a-zA-Z0-9\-]*\r?\n?/, "").replace(/\r?\n?```$/, "");
+        if (!existingCode) return nextPart;
+
+        const maxOverlap = Math.min(250, existingCode.length, nextPart.length);
+        for (let len = maxOverlap; len >= 15; len--) {
+          const tail = existingCode.slice(-len);
+          if (nextPart.startsWith(tail)) {
+            return existingCode + nextPart.slice(len);
+          }
+        }
+        return existingCode + nextPart;
+      }
+
+      // Единичный потоковый запрос в ProxyAPI с передачей максимального лимита вывода и возвратом причины остановки
+      async function streamSinglePass({ model, maxTokens, systemPrompt, messagesPayload, onChunk, signal }) {
+        const apiMessages = [
+          { role: "system", content: systemPrompt },
+          ...messagesPayload
+        ];
+
+        const response = await fetch(PROXY_API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + apiKey.trim()
+          },
+          body: JSON.stringify({
+            model: model,
+            max_tokens: maxTokens,
+            messages: apiMessages,
+            stream: true
+          }),
+          signal: signal
+        });
+
+        if (!response.ok) {
+          let errDetail = "Код ошибки: " + response.status;
+          try {
+            const errJson = await response.json();
+            if (errJson.error && errJson.error.message) {
+              errDetail += " — " + errJson.error.message;
+            }
+          } catch (e) {}
+          throw new Error(errDetail);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let passText = "";
+        let finishReason = "stop";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed || !trimmed.startsWith("data:")) continue;
+            const dataStr = trimmed.slice(5).trim();
+            if (dataStr === "[DONE]") continue;
+
+            try {
+              const parsed = JSON.parse(dataStr);
+              const choice = parsed.choices && parsed.choices[0];
+              if (choice) {
+                if (choice.finish_reason) {
+                  finishReason = choice.finish_reason;
+                }
+                if (choice.delta && choice.delta.content) {
+                  passText += choice.delta.content;
+                  onChunk(passText);
+                }
+              }
+            } catch (e) {}
+          }
+        }
+
+        return { text: passText, finishReason };
+      }
+
+      function setGeneratingState(isBusy, isCodeGen = false, customStatus = "") {
+        sendDeepSeekBtn.disabled = isBusy;
+        runClaudeBtn.disabled = isBusy;
+        stopGenBtn.style.display = isBusy ? "inline-flex" : "none";
+
+        if (isBusy && isCodeGen) {
+          canvasSpinner.classList.add("active");
+        } else {
+          canvasSpinner.classList.remove("active");
+        }
+
+        if (customStatus) {
+          statusText.textContent = customStatus;
+        } else {
+          statusText.textContent = isBusy
+            ? "Нейросеть обрабатывает запрос..."
+            : "Готово к работе. Все изменения сохранены в браузере.";
+        }
+      }
+
+      stopGenBtn.addEventListener("click", () => {
+        if (abortController) abortController.abort();
+      });
+
+      // Кнопка 1: Спросить DeepSeek (левый чат)
+      sendDeepSeekBtn.addEventListener("click", async () => {
+        if (!apiKey || !apiKey.trim()) {
+          showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели.");
+          apiKeyInput.focus();
+          return;
+        }
+
+        const prompt = userPromptInput.value.trim();
+        const chat = getActiveChat();
+        if (!prompt || !chat) return;
+
+        userPromptInput.value = "";
+        chat.messages.push({ role: "user", text: prompt });
+
+        const dsMsg = { role: "deepseek", text: "Думаю..." };
+        chat.messages.push(dsMsg);
+        renderMessages(chat.messages);
+
+        const combinedSystem = globalRules.trim()
+          ? `${SYSTEM_ROLE_DEEPSEEK}\n\nОБЩИЕ ПРАВИЛА ПРОЕКТА ОТ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}`
+          : SYSTEM_ROLE_DEEPSEEK;
+
+        const historyForApi = chat.messages
+          .slice(0, -1)
+          .filter(m => m.role === "user" || m.role === "deepseek")
+          .map(m => ({
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.text
+          }));
+
+        if (chat.code && chat.code.trim()) {
+          historyForApi.push({
+            role: "user",
+            content: `[Текущий код в правом окне для справки, строк: ${chat.code.split("\n").length}]\n${chat.code}`
+          });
+        }
+
+        abortController = new AbortController();
+        setGeneratingState(true, false, "DeepSeek отвечает в чате...");
+
+        try {
+          const result = await streamSinglePass({
+            model: MODEL_CHAT_DS,
+            maxTokens: 8192,
+            systemPrompt: combinedSystem,
+            messagesPayload: historyForApi,
+            signal: abortController.signal,
+            onChunk: (partial) => {
+              dsMsg.text = partial;
+              const lastBubble = chatMessages.lastElementChild;
+              if (lastBubble) {
+                lastBubble.lastElementChild.textContent = partial;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+              }
+            }
+          });
+          dsMsg.text = result.text || "(Пустой ответ)";
+        } catch (err) {
+          if (err.name === "AbortError") {
+            dsMsg.text = (dsMsg.text === "Думаю..." ? "" : dsMsg.text) + "\n[Остановлено пользователем]";
+            showToast("Генерация остановлена.");
+          } else {
+            dsMsg.text = "Ошибка DeepSeek: " + (err.message || "Ошибка соединения с ProxyAPI");
+          }
+        } finally {
+          renderMessages(chat.messages);
+          await dbSaveChat(chat);
+          setGeneratingState(false, false);
+          abortController = null;
+        }
+      });
+
+      // Кнопка 2: Написать код (правое окно с автоматической склейкой длинных файлов)
+      runClaudeBtn.addEventListener("click", async () => {
+        if (!apiKey || !apiKey.trim()) {
+          showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели.");
+          apiKeyInput.focus();
+          return;
+        }
+
+        const prompt = userPromptInput.value.trim();
+        const chat = getActiveChat();
+        if (!chat) return;
+
+        const modelConfig = CODE_MODELS[selectedCodeModel] || CODE_MODELS.claude;
+
+        if (prompt) {
+          userPromptInput.value = "";
+          chat.messages.push({ role: "user", text: prompt });
+        }
+
+        const logMsg = { role: "claude-log", text: `${modelConfig.label} пишет код в правом окне...` };
+        chat.messages.push(logMsg);
+        renderMessages(chat.messages);
+
+        if (currentMode !== "code") {
+          switchMode("code");
+        }
+
+        const combinedSystem = globalRules.trim()
+          ? `${SYSTEM_ROLE_CODER}\n\nОБЩИЕ ПРАВИЛА ПРОЕКТА ОТ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}`
+          : SYSTEM_ROLE_CODER;
+
+        const baseMessages = chat.messages
+          .filter(m => m.role === "user" || m.role === "deepseek")
+          .map(m => ({
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.text
+          }));
+
+        let taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче без каких-либо сокращений.";
+        if (chat.code && chat.code.trim()) {
+          taskInstruction += `\n\nТекущий код в окне редактора (внеси нужные изменения, сохранив весь рабочий функционал):\n${chat.code}`;
+        }
+        if (prompt) {
+          taskInstruction += `\n\nПоследнее указание пользователя: ${prompt}`;
+        }
+
+        const conversation = [...baseMessages, { role: "user", content: taskInstruction }];
+
+        abortController = new AbortController();
+        setGeneratingState(true, true, `${modelConfig.label} генерирует код...`);
+
+        let assembledCode = "";
+        const MAX_CONTINUATIONS = 5;
+
+        try {
+          for (let partIdx = 0; partIdx <= MAX_CONTINUATIONS; partIdx++) {
+            const prefixBeforePart = assembledCode;
+
+            if (partIdx > 0) {
+              setGeneratingState(true, true, `${modelConfig.label} автоматически дописывает часть №${partIdx + 1}...`);
+              logMsg.text = `${modelConfig.label} дописывает продолжение длинного файла (часть ${partIdx + 1})...`;
+              renderMessages(chat.messages);
+            }
+
+            const passResult = await streamSinglePass({
+              model: modelConfig.id,
+              maxTokens: modelConfig.maxTokens,
+              systemPrompt: combinedSystem,
+              messagesPayload: conversation,
+              signal: abortController.signal,
+              onChunk: (partialChunk) => {
+                const liveMerged = partIdx === 0
+                  ? stripMarkdownFences(partialChunk)
+                  : mergeCodeParts(prefixBeforePart, partialChunk);
+
+                nppTextarea.value = liveMerged;
+                updateEditorVisuals();
+                nppTextarea.scrollTop = nppTextarea.scrollHeight;
+                nppHighlight.scrollTop = nppTextarea.scrollHeight;
+                nppGutter.scrollTop = nppTextarea.scrollHeight;
+              }
+            });
+
+            assembledCode = partIdx === 0
+              ? stripMarkdownFences(passResult.text)
+              : mergeCodeParts(prefixBeforePart, passResult.text);
+
+            nppTextarea.value = assembledCode;
+            updateEditorVisuals();
+
+            if (passResult.finishReason === "length" && passResult.text.trim().length > 0 && partIdx < MAX_CONTINUATIONS) {
+              conversation.push({ role: "assistant", content: passResult.text });
+              conversation.push({
+                role: "user",
+                content: "Ты остановился на полуслове из-за ограничения длины одного ответа. Продолжи писать код СТРОГО с того самого символа, на котором оборвался, без повторения уже написанного и без обёрток ```."
+              });
+            } else {
+              break;
+            }
+          }
+
+          chat.code = assembledCode;
+          performSearch(false);
+
+          const lineCount = assembledCode.split("\n").length;
+          logMsg.text = `Готово! ${modelConfig.label} записал полный код в правое окно (${lineCount} строк). Вы можете править его вручную или нажать «Предпросмотр».`;
+        } catch (err) {
+          if (err.name === "AbortError") {
+            chat.code = nppTextarea.value;
+            logMsg.text = "Генерация кода остановлена пользователем.";
+            showToast("Генерация остановлена.");
+          } else {
+            logMsg.text = `Ошибка (${modelConfig.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
+          }
+        } finally {
+          renderMessages(chat.messages);
+          await dbSaveChat(chat);
+          setGeneratingState(false, false);
+          abortController = null;
+        }
+      });
+
+      // Отправка по Ctrl+Enter в поле ввода
+      userPromptInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          sendDeepSeekBtn.click();
+        }
+      });
+
+      // Сохранение ключа ProxyAPI только в браузере
+      saveKeyBtn.addEventListener("click", async () => {
+        apiKey = apiKeyInput.value.trim();
+        await dbSaveSetting("proxyApiKey", apiKey);
+        showToast(apiKey ? "Ключ Прокси АПИ сохранён в вашем браузере." : "Ключ очищен.");
+      });
+
+      // Модальное окно «База знаний / Правила проекта»
+      openRulesBtn.addEventListener("click", () => {
+        globalRulesTextarea.value = globalRules;
+        rulesModal.classList.add("open");
+      });
+
+      document.getElementById("saveRulesBtn").addEventListener("click", async () => {
+        globalRules = globalRulesTextarea.value;
+        await dbSaveSetting("globalRules", globalRules);
+        rulesModal.classList.remove("open");
+        showToast("Общие правила сохранены и подключены ко всем чатам.");
+      });
+
+      document.getElementById("cancelRulesBtn").addEventListener("click", () => rulesModal.classList.remove("open"));
+      document.getElementById("closeRulesX").addEventListener("click", () => rulesModal.classList.remove("open"));
+
+      // Модальное окно переименования чата
+      document.getElementById("confirmRenameBtn").addEventListener("click", async () => {
+        const newName = renameInput.value.trim();
+        if (newName && renameTargetId) {
+          const target = chats.find(c => c.id === renameTargetId);
+          if (target) {
+            target.title = newName;
+            await dbSaveChat(target);
+            renderTabs();
+          }
+        }
+        renameModal.classList.remove("open");
+      });
+
+      document.getElementById("cancelRenameBtn").addEventListener("click", () => renameModal.classList.remove("open"));
+      document.getElementById("closeRenameX").addEventListener("click", () => renameModal.classList.remove("open"));
+
+      // Модальное окно удаления чата (полная очистка памяти по проекту)
+      document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+        if (deleteTargetId) {
+          await dbDeleteChat(deleteTargetId);
+          chats = chats.filter(c => c.id !== deleteTargetId);
+          if (chats.length === 0) {
+            await createNewChat("Проект №1");
+          } else if (activeChatId === deleteTargetId) {
+            activeChatId = chats[0].id;
+            await dbSaveSetting("activeChatId", activeChatId);
+            renderTabs();
+            loadActiveChatToUI();
+          } else {
+            renderTabs();
+          }
+          showToast("Чат удалён, память полностью очищена.");
+        }
+        deleteModal.classList.remove("open");
+      });
+
+      document.getElementById("cancelDeleteBtn").addEventListener("click", () => deleteModal.classList.remove("open"));
+      document.getElementById("closeDeleteX").addEventListener("click", () => deleteModal.classList.remove("open"));
+
+      // Кнопка «Новый чат»
+      newChatBtn.addEventListener("click", () => createNewChat());
+
+      // Запуск приложения при загрузке страницы
+      async function bootstrap() {
+        await initDB();
+        apiKey = await dbGetSetting("proxyApiKey");
+        if (apiKey) apiKeyInput.value = apiKey;
+
+        globalRules = await dbGetSetting("globalRules");
+        const savedModel = await dbGetSetting("selectedCodeModel");
+        if (savedModel && CODE_MODELS[savedModel]) {
+          await selectCodeModel(savedModel);
+        }
+
+        chats = await dbGetAllChats();
+        chats.sort((a, b) => a.createdAt - b.createdAt);
+
+        const savedActiveId = await dbGetSetting("activeChatId");
+        if (chats.length === 0) {
+          await createNewChat("Проект №1");
+        } else {
+          activeChatId = chats.some(c => c.id === savedActiveId) ? savedActiveId : chats[0].id;
+          renderTabs();
+          loadActiveChatToUI();
+        }
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
