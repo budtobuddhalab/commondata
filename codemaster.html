@@ -465,6 +465,22 @@
       color: var(--text-muted);
     }
 
+    .msg-images-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .msg-thumb {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      cursor: pointer;
+    }
+
     .chat-input-area {
       border-top: 1px solid var(--border-line);
       padding: 12px;
@@ -474,7 +490,7 @@
       gap: 8px;
     }
 
-    /* Капсулы прикреплённых файлов в левом чате */
+    /* Капсулы прикреплённых файлов и картинок в левом чате */
     .attached-files-bar {
       display: none;
       flex-wrap: wrap;
@@ -499,11 +515,20 @@
       max-width: 100%;
     }
 
+    .file-pill-thumb {
+      width: 22px;
+      height: 22px;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      flex-shrink: 0;
+    }
+
     .file-pill-name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 160px;
+      max-width: 155px;
       font-weight: 500;
     }
 
@@ -1093,14 +1118,14 @@
       <div class="chat-messages" id="chatMessages"></div>
 
       <div class="chat-input-area">
-        <!-- Полоса прикреплённых файлов (PDF и текстовые задания) -->
+        <!-- Полоса прикреплённых файлов и картинок -->
         <div class="attached-files-bar" id="attachedFilesBar"></div>
 
-        <textarea id="userPromptInput" placeholder="Напиши вопрос или задачу (Enter — отправить, Shift+Enter — новая строка)..."></textarea>
+        <textarea id="userPromptInput" placeholder="Напиши вопрос, вставь скриншот (Ctrl+V) или прикрепи файл через «+»..."></textarea>
         <div class="chat-actions">
           <div class="chat-actions-left">
-            <input type="file" id="fileUploadInput" multiple accept=".html,.htm,.txt,.pdf,.py,.js,.css,.json,.md,.xml,.csv" style="display:none;">
-            <button class="btn btn-attach-plus" id="attachFileBtn" title="Прикрепить файл с кодом (.html, .py, .js, .txt) или документ (.pdf)">+</button>
+            <input type="file" id="fileUploadInput" multiple accept=".html,.htm,.txt,.pdf,.py,.js,.css,.json,.md,.xml,.csv,.png,.jpg,.jpeg,.webp,.gif,image/*" style="display:none;">
+            <button class="btn btn-attach-plus" id="attachFileBtn" title="Прикрепить код (.html, .py, .js, .txt), документ (.pdf) или картинку (.png, .jpg, .webp)">+</button>
             <button class="btn btn-pastel-blue btn-sm" id="sendDeepSeekBtn">Отправить</button>
             <button class="btn btn-pastel-mint btn-sm" id="runClaudeBtn">Написать код</button>
           </div>
@@ -1251,6 +1276,19 @@
     </div>
   </div>
 
+  <!-- Модальное окно просмотра полноразмерного изображения -->
+  <div class="modal-backdrop" id="imagePreviewModal">
+    <div class="modal-card" style="max-width: 820px;">
+      <div class="modal-header">
+        <span id="imagePreviewTitle">Просмотр изображения</span>
+        <button class="btn btn-light btn-sm" id="closeImgPreviewX">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center; justify-content:center; background:#f8fafc;">
+        <img id="imagePreviewFull" src="" alt="Изображение" style="max-width:100%; max-height:70vh; border-radius:12px; object-fit:contain;">
+      </div>
+    </div>
+  </div>
+
   <!-- Уведомление -->
   <div class="toast" id="toast"></div>
 
@@ -1272,6 +1310,7 @@
           label: "DeepSeek",
           billingKey: "dsChat",
           cssRole: "deepseek",
+          supportsImages: true,
           maxTokens: 8192
         },
         deepseekPro: {
@@ -1279,6 +1318,7 @@
           label: "DeepSeek V4 Pro",
           billingKey: "deepseekPro",
           cssRole: "deepseekPro",
+          supportsImages: false,
           maxTokens: 16384
         },
         claude: {
@@ -1286,6 +1326,7 @@
           label: "Claude",
           billingKey: "claude",
           cssRole: "claudeChat",
+          supportsImages: true,
           maxTokens: 16384
         }
       };
@@ -1300,11 +1341,13 @@
         claude: {
           id: "anthropic/claude-sonnet-5-5",
           label: "Claude",
+          supportsImages: true,
           maxTokens: 64000
         },
         deepseekPro: {
           id: "deepseek/deepseek-v4-pro",
           label: "DeepSeek V4 Pro",
+          supportsImages: false,
           maxTokens: 128000
         }
       };
@@ -1313,6 +1356,7 @@
         "Ты — ИИ-ассистент и архитектор в лаборатории кода КодМастер. " +
         "Отвечай кратко, по делу, простым и понятным человеческим языком без воды и сложных технических терминов. " +
         "В общем чате могут участвовать три модели (DeepSeek, DeepSeek V4 Pro и Claude) — в истории сообщений указано, кто именно из них отвечал ранее. " +
+        "Если пользователь прикрепил изображения/скриншоты — внимательно прочитай с них весь текст, чек-листы или изучи дизайн интерфейса. " +
         "Если пользователь просит проверить код из правого окна или обсудить план правок — отвечай строго текстом в чате (не выводи длинные полотна кода целиком, так как само написание кода выполняется в правом окне). " +
         "Делай всё максимально точно с первого раза.";
 
@@ -1320,6 +1364,7 @@
         "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
         "Твоя задача — выдавать ТОЛЬКО полный, чистый, рабочий код без сокращений, пропусков и комментариев вроде '// остальной код здесь'. " +
         "Не пиши вступительных и заключительных пояснений в ответе — возвращай сразу готовый код (если это веб-страница, делай единый самодостаточный HTML-файл со встроенными CSS и JS). " +
+        "Если прикреплены изображения или скриншоты с заданием/макетом — строго учти весь текст и визуальные требования с них. " +
         "Выдавай весь необходимый объём кода полностью без обрезки. Делай всё максимально точно с первого раза, чтобы ручные правки были минимальны.";
 
       // Долгая память в браузере на базе IndexedDB
@@ -1342,7 +1387,7 @@
       let searchMatches = [];
       let currentMatchIdx = -1;
 
-      // Прикреплённые к текущему чату текстовые/PDF файлы
+      // Прикреплённые к текущему чату файлы и картинки
       let pendingFiles = [];
 
       // Накопительная статистика расходов по моделям
@@ -1416,6 +1461,20 @@
       const renameInput = document.getElementById("renameInput");
       const deleteModal = document.getElementById("deleteModal");
       const deleteChatName = document.getElementById("deleteChatName");
+      const imagePreviewModal = document.getElementById("imagePreviewModal");
+      const imagePreviewTitle = document.getElementById("imagePreviewTitle");
+      const imagePreviewFull = document.getElementById("imagePreviewFull");
+
+      document.getElementById("closeImgPreviewX").addEventListener("click", () => imagePreviewModal.classList.remove("open"));
+      imagePreviewModal.addEventListener("click", (e) => {
+        if (e.target === imagePreviewModal) imagePreviewModal.classList.remove("open");
+      });
+
+      function openImageLightbox(name, dataUrl) {
+        imagePreviewTitle.textContent = name || "Просмотр изображения";
+        imagePreviewFull.src = dataUrl;
+        imagePreviewModal.classList.add("open");
+      }
 
       function showToast(text) {
         toastEl.textContent = text;
@@ -1630,7 +1689,7 @@
             {
               role: "deepseek",
               authorLabel: "DeepSeek",
-              text: "Привет! Опиши задачу простыми словами или прикрепи файлы через кнопку «+». Вверху чата можно переключаться между DeepSeek, DeepSeek V4 Pro и Claude — все модели видят общую переписку и код справа."
+              text: "Привет! Опиши задачу простыми словами, вставь скриншот (Ctrl+V) или прикрепи файлы/картинки через кнопку «+». Вверху чата можно переключаться между DeepSeek, DeepSeek V4 Pro и Claude — все модели видят общую переписку и код справа."
             }
           ],
           attachments: [],
@@ -1740,12 +1799,28 @@
 
           div.appendChild(author);
           div.appendChild(body);
+
+          if (Array.isArray(m.images) && m.images.length > 0) {
+            const imgGrid = document.createElement("div");
+            imgGrid.className = "msg-images-grid";
+            m.images.forEach(imgObj => {
+              const thumb = document.createElement("img");
+              thumb.className = "msg-thumb";
+              thumb.src = imgObj.dataUrl;
+              thumb.alt = imgObj.name || "Скриншот";
+              thumb.title = "Нажмите, чтобы увеличить: " + (imgObj.name || "Изображение");
+              thumb.addEventListener("click", () => openImageLightbox(imgObj.name, imgObj.dataUrl));
+              imgGrid.appendChild(thumb);
+            });
+            div.appendChild(imgGrid);
+          }
+
           chatMessages.appendChild(div);
         });
         chatMessages.scrollTop = chatMessages.scrollHeight;
       }
 
-      // Формирование общей истории переписки с подписями моделей, чтобы каждая ИИ видела, кто что отвечал
+      // Формирование общей истории переписки с подписями моделей
       function buildSharedConversationHistory(messagesSlice) {
         const chatRoles = ["user", "deepseek", "deepseekPro", "claudeChat"];
         return messagesSlice
@@ -1776,6 +1851,49 @@
         return false;
       }
 
+      function isImageFile(file) {
+        if (file.type && file.type.startsWith("image/")) return true;
+        const ext = file.name.split(".").pop().toLowerCase();
+        return ["png", "jpg", "jpeg", "webp", "gif", "bmp"].includes(ext);
+      }
+
+      // Оптимизация и конвертация изображения в компактный DataURL (JPEG/PNG) для быстрой отправки в API и экономии памяти
+      function processImageFileToDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const rawDataUrl = reader.result;
+            const img = new Image();
+            img.onload = () => {
+              const MAX_SIDE = 1920;
+              let w = img.width;
+              let h = img.height;
+              if (w > MAX_SIDE || h > MAX_SIDE) {
+                if (w >= h) {
+                  h = Math.round((h * MAX_SIDE) / w);
+                  w = MAX_SIDE;
+                } else {
+                  w = Math.round((w * MAX_SIDE) / h);
+                  h = MAX_SIDE;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              const outMime = file.type === "image/png" ? "image/png" : "image/jpeg";
+              const compressedUrl = canvas.toDataURL(outMime, 0.88);
+              resolve(compressedUrl);
+            };
+            img.onerror = () => resolve(rawDataUrl);
+            img.src = rawDataUrl;
+          };
+          reader.onerror = () => reject(new Error("Не удалось прочитать изображение."));
+          reader.readAsDataURL(file);
+        });
+      }
+
       // Извлечение текста из PDF файла прямо в браузере
       async function extractTextFromPDF(arrayBuffer) {
         if (!window.pdfjsLib) {
@@ -1792,7 +1910,7 @@
         return fullText.trim();
       }
 
-      // Отрисовка капсул прикреплённых файлов в левом чате
+      // Отрисовка капсул прикреплённых файлов и картинок в левом чате
       function renderAttachedFiles() {
         attachedFilesBar.innerHTML = "";
         if (!pendingFiles || pendingFiles.length === 0) {
@@ -1805,37 +1923,57 @@
           const pill = document.createElement("div");
           pill.className = "file-pill";
 
-          const icon = fileObj.name.toLowerCase().endsWith(".pdf") ? "📄" : "📝";
-          const nameSpan = document.createElement("span");
-          nameSpan.className = "file-pill-name";
-          nameSpan.textContent = `${icon} ${fileObj.name}`;
-          nameSpan.title = `${fileObj.name} (${fileObj.content.length} симв.)`;
+          if (fileObj.type === "image") {
+            const thumb = document.createElement("img");
+            thumb.className = "file-pill-thumb";
+            thumb.src = fileObj.dataUrl;
+            thumb.alt = fileObj.name;
+            thumb.style.cursor = "pointer";
+            thumb.title = "Нажмите, чтобы увеличить";
+            thumb.addEventListener("click", () => openImageLightbox(fileObj.name, fileObj.dataUrl));
 
-          // Кнопка быстрого переноса в правое окно редактора
-          const toEditorBtn = document.createElement("button");
-          toEditorBtn.className = "file-pill-action";
-          toEditorBtn.textContent = "В код →";
-          toEditorBtn.title = "Открыть содержимое этого файла в правом окне редактора";
-          toEditorBtn.addEventListener("click", async () => {
-            const chat = getActiveChat();
-            if (!chat) return;
-            nppTextarea.value = fileObj.content;
-            chat.code = fileObj.content;
-            updateEditorVisuals();
-            performSearch(false);
-            if (currentMode === "preview") renderPreview();
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "file-pill-name";
+            nameSpan.textContent = fileObj.name;
+            nameSpan.title = fileObj.name;
 
-            pendingFiles.splice(index, 1);
-            chat.attachments = pendingFiles;
-            renderAttachedFiles();
-            await dbSaveChat(chat);
-            showToast(`Файл «${fileObj.name}» открыт в правом окне.`);
-          });
+            pill.appendChild(thumb);
+            pill.appendChild(nameSpan);
+          } else {
+            const icon = fileObj.name.toLowerCase().endsWith(".pdf") ? "📄" : "📝";
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "file-pill-name";
+            nameSpan.textContent = `${icon} ${fileObj.name}`;
+            nameSpan.title = `${fileObj.name} (${fileObj.content.length} симв.)`;
+
+            const toEditorBtn = document.createElement("button");
+            toEditorBtn.className = "file-pill-action";
+            toEditorBtn.textContent = "В код →";
+            toEditorBtn.title = "Открыть содержимое этого файла в правом окне редактора";
+            toEditorBtn.addEventListener("click", async () => {
+              const chat = getActiveChat();
+              if (!chat) return;
+              nppTextarea.value = fileObj.content;
+              chat.code = fileObj.content;
+              updateEditorVisuals();
+              performSearch(false);
+              if (currentMode === "preview") renderPreview();
+
+              pendingFiles.splice(index, 1);
+              chat.attachments = pendingFiles;
+              renderAttachedFiles();
+              await dbSaveChat(chat);
+              showToast(`Файл «${fileObj.name}» открыт в правом окне.`);
+            });
+
+            pill.appendChild(nameSpan);
+            pill.appendChild(toEditorBtn);
+          }
 
           const removeBtn = document.createElement("button");
           removeBtn.className = "file-pill-remove";
           removeBtn.textContent = "✕";
-          removeBtn.title = "Убрать файл из чата";
+          removeBtn.title = "Убрать вложение из чата";
           removeBtn.addEventListener("click", async () => {
             const chat = getActiveChat();
             pendingFiles.splice(index, 1);
@@ -1846,36 +1984,45 @@
             renderAttachedFiles();
           });
 
-          pill.appendChild(nameSpan);
-          pill.appendChild(toEditorBtn);
           pill.appendChild(removeBtn);
           attachedFilesBar.appendChild(pill);
         });
       }
 
-      // Обработка загрузки файлов через кнопку «+»
-      attachFileBtn.addEventListener("click", () => {
-        fileUploadInput.value = "";
-        fileUploadInput.click();
-      });
-
-      fileUploadInput.addEventListener("change", async (e) => {
-        const files = Array.from(e.target.files || []);
+      // Общая функция обработки списка файлов (из диалога выбора или вставки Ctrl+V)
+      async function handleIncomingFiles(filesList) {
         const chat = getActiveChat();
-        if (!files.length || !chat) return;
+        if (!filesList.length || !chat) return;
 
-        for (const file of files) {
-          const ext = file.name.split(".").pop().toLowerCase();
+        for (const file of filesList) {
+          const ext = (file.name || "").split(".").pop().toLowerCase();
           try {
-            if (ext === "pdf") {
+            if (isImageFile(file)) {
+              statusText.textContent = `Обрабатываю картинку «${file.name || "Скриншот"}»...`;
+              const dataUrl = await processImageFileToDataUrl(file);
+              const imgName = file.name && file.name !== "image.png"
+                ? file.name
+                : `Скриншот_${new Date().toLocaleTimeString("ru-RU").replace(/:/g, "-")}.png`;
+              pendingFiles.push({
+                type: "image",
+                name: imgName,
+                dataUrl: dataUrl,
+                extractedText: ""
+              });
+              chat.attachments = pendingFiles;
+              renderAttachedFiles();
+              await dbSaveChat(chat);
+              showToast(`Картинка «${imgName}» прикреплена к чату.`);
+            } else if (ext === "pdf") {
               statusText.textContent = `Читаю PDF-файл «${file.name}»...`;
               const arrayBuf = await file.arrayBuffer();
               const extractedText = await extractTextFromPDF(arrayBuf);
               if (!extractedText) {
-                showToast(`В PDF «${file.name}» не найден текст (возможно, это скан).`);
+                showToast(`В PDF «${file.name}» не найден текст (возможно, это скан — сделайте скриншот и прикрепите картинкой).`);
                 continue;
               }
               pendingFiles.push({
+                type: "text",
                 name: file.name,
                 content: extractedText
               });
@@ -1903,6 +2050,7 @@
                 showToast(`Код из «${file.name}» загружен в правое окно.`);
               } else {
                 pendingFiles.push({
+                  type: "text",
                   name: file.name,
                   content: textContent
                 });
@@ -1913,10 +2061,38 @@
               }
             }
           } catch (err) {
-            showToast(`Ошибка чтения файла «${file.name}»: ${err.message}`);
+            showToast(`Ошибка чтения файла «${file.name || "файл"}»: ${err.message}`);
           } finally {
             statusText.textContent = "Готово к работе.";
           }
+        }
+      }
+
+      // Обработка загрузки файлов через кнопку «+»
+      attachFileBtn.addEventListener("click", () => {
+        fileUploadInput.value = "";
+        fileUploadInput.click();
+      });
+
+      fileUploadInput.addEventListener("change", async (e) => {
+        const files = Array.from(e.target.files || []);
+        await handleIncomingFiles(files);
+      });
+
+      // Поддержка вставки скриншота из буфера обмена (Ctrl+V) прямо в поле чата
+      userPromptInput.addEventListener("paste", async (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        const imageFiles = [];
+        for (const item of items) {
+          if (item.kind === "file" && item.type.startsWith("image/")) {
+            const f = item.getAsFile();
+            if (f) imageFiles.push(f);
+          }
+        }
+        if (imageFiles.length > 0) {
+          e.preventDefault();
+          await handleIncomingFiles(imageFiles);
         }
       });
 
@@ -1931,22 +2107,12 @@
       function highlightSyntax(code) {
         let escaped = escapeHTML(code);
 
-        // Подсветка комментариев (HTML, JS/C, Python)
         escaped = escaped.replace(/(&lt;!--[\s\S]*?--&gt;|\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*)/g, '<span class="tok-comm">$1</span>');
-
-        // Подсветка строк
         escaped = escaped.replace(/(".*?"|'.*?'|`[\s\S]*?`)/g, '<span class="tok-str">$1</span>');
-
-        // Подсветка HTML-тегов
         escaped = escaped.replace(/(&lt;\/?[a-zA-Z0-9\-]+)/g, '<span class="tok-tag">$1</span>');
-
-        // Подсветка ключевых слов JS и Python
         escaped = escaped.replace(/\b(function|const|let|var|return|if|else|for|while|async|await|try|catch|def|class|import|from|print|True|False|None)\b/g, '<span class="tok-kw">$1</span>');
-
-        // Подсветка чисел
         escaped = escaped.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
 
-        // Подсветка совпадений поиска
         const query = codeSearchInput.value;
         if (query && query.length > 0) {
           const safeQuery = escapeHTML(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1979,14 +2145,12 @@
         codeStats.textContent = `Строк: ${linesCount} | Символов: ${code.length}`;
       }
 
-      // Синхронизация прокрутки
       nppTextarea.addEventListener("scroll", () => {
         nppHighlight.scrollTop = nppTextarea.scrollTop;
         nppHighlight.scrollLeft = nppTextarea.scrollLeft;
         nppGutter.scrollTop = nppTextarea.scrollTop;
       });
 
-      // Ручное редактирование кода с автосохранением
       nppTextarea.addEventListener("input", async () => {
         updateEditorVisuals();
         performSearch(false);
@@ -1997,7 +2161,6 @@
         }
       });
 
-      // Поддержка клавиши Tab в редакторе
       nppTextarea.addEventListener("keydown", function(e) {
         if (e.key === "Tab") {
           e.preventDefault();
@@ -2009,7 +2172,7 @@
         }
       });
 
-      // Поиск по коду (как в Notepad++)
+      // Поиск по коду
       function performSearch(jumpToFirst = true) {
         const query = codeSearchInput.value.toLowerCase();
         const text = nppTextarea.value.toLowerCase();
@@ -2074,7 +2237,6 @@
         selectMatch(currentMatchIdx);
       });
 
-      // Определение языка кода (Python vs Web HTML/UI)
       function isPythonCode(code) {
         const trimmed = code.trim();
         if (!trimmed) return false;
@@ -2084,7 +2246,6 @@
         return pyPatterns.test(trimmed);
       }
 
-      // Переключение между режимом кода и визуальным предпросмотром
       function switchMode(mode) {
         currentMode = mode;
         if (mode === "code") {
@@ -2121,7 +2282,6 @@
       modeCodeBtn.addEventListener("click", () => switchMode("code"));
       modePreviewBtn.addEventListener("click", () => switchMode("preview"));
 
-      // Управление кодом: Скопировать и Очистить
       copyCodeBtn.addEventListener("click", () => {
         const text = nppTextarea.value;
         if (!text) {
@@ -2147,7 +2307,6 @@
         showToast("Окно кода очищено.");
       });
 
-      // Очистка ответа от обёрток ```html ... ``` если модель их добавила
       function stripMarkdownFences(rawText) {
         let text = rawText.trim();
         const fenceMatch = text.match(/^```[a-zA-Z0-9\-]*\r?\n([\s\S]*?)\r?\n```$/);
@@ -2161,7 +2320,6 @@
         return text;
       }
 
-      // Аккуратная склейка стыка при автоматической дозаписи длинных файлов
       function mergeCodeParts(existingCode, nextPartRaw) {
         let nextPart = nextPartRaw.replace(/^```[a-zA-Z0-9\-]*\r?\n?/, "").replace(/\r?\n?```$/, "");
         if (!existingCode) return nextPart;
@@ -2176,21 +2334,91 @@
         return existingCode + nextPart;
       }
 
-      // Приблизительная оценка единиц текста, если сервер не прислал блок usage в потоке
       function estimateTokens(str) {
         if (!str) return 0;
         return Math.ceil(str.length / 3.2);
       }
 
-      // Сбор текста прикреплённых в левый чат файлов для передачи моделям
-      function buildAttachmentsContext() {
-        if (!pendingFiles || pendingFiles.length === 0) return "";
-        return pendingFiles
+      // Сбор текстовых файлов
+      function buildTextAttachmentsContext() {
+        const textFiles = (pendingFiles || []).filter(f => f.type !== "image");
+        if (textFiles.length === 0) return "";
+        return textFiles
           .map(f => `\n\n--- ПРИКРЕПЛЁННЫЙ ФАЙЛ: ${f.name} ---\n${f.content}`)
           .join("");
       }
 
-      // Единичный потоковый запрос в ProxyAPI с передачей максимального лимита вывода и сбором статистики usage
+      // Автоматическое распознавание текста/содержимого с картинок через DeepSeek Flash, если выбрана модель без зрения (DeepSeek V4 Pro)
+      async function ensureImagesDescribedForTextOnlyModel(chat, signal) {
+        const imageFiles = (pendingFiles || []).filter(f => f.type === "image");
+        if (imageFiles.length === 0) return "";
+
+        let combinedDescriptions = "";
+        for (const imgObj of imageFiles) {
+          if (!imgObj.extractedText) {
+            statusText.textContent = `DeepSeek считывает текст и детали с картинки «${imgObj.name}»...`;
+            const visionRes = await streamSinglePass({
+              model: CHAT_MODELS.dsChat.id,
+              maxTokens: 4096,
+              systemPrompt: "Внимательно прочитай весь текст, пункты чек-листа и опиши все детали интерфейса с прикреплённого изображения максимально точно, дословно и структурированно без сокращений.",
+              messagesPayload: [
+                {
+                  role: "user",
+                  content: [
+                    { type: "text", text: "Извлеки весь текст и опиши все требования с этого изображения:" },
+                    { type: "image_url", image_url: { url: imgObj.dataUrl } }
+                  ]
+                }
+              ],
+              signal: signal,
+              onChunk: () => {}
+            });
+            imgObj.extractedText = visionRes.text || "";
+            await recordUsage("dsChat", visionRes.promptTokens, visionRes.completionTokens);
+            await dbSaveChat(chat);
+          }
+          combinedDescriptions += `\n\n--- СОДЕРЖИМОЕ ИЗОБРАЖЕНИЯ «${imgObj.name}» ---\n${imgObj.extractedText}`;
+        }
+        return combinedDescriptions;
+      }
+
+      // Формирование финального пользовательского сообщения с учётом картинок и поддержки зрения у выбранной модели
+      async function buildAttachmentsUserMessage(chat, supportsImages, signal) {
+        const textContext = buildTextAttachmentsContext();
+        const imageFiles = (pendingFiles || []).filter(f => f.type === "image");
+
+        if (imageFiles.length === 0) {
+          if (!textContext) return null;
+          return {
+            role: "user",
+            content: `[Прикреплённые пользователем документы/тексты]:${textContext}`
+          };
+        }
+
+        if (supportsImages) {
+          const contentParts = [
+            {
+              type: "text",
+              text: `[Прикреплённые пользователем материалы и изображения (${imageFiles.map(i => i.name).join(", ")})]:${textContext}`
+            }
+          ];
+          imageFiles.forEach(imgObj => {
+            contentParts.push({
+              type: "image_url",
+              image_url: { url: imgObj.dataUrl }
+            });
+          });
+          return { role: "user", content: contentParts };
+        } else {
+          const imagesText = await ensureImagesDescribedForTextOnlyModel(chat, signal);
+          return {
+            role: "user",
+            content: `[Прикреплённые пользователем материалы и распознанные изображения]:${textContext}${imagesText}`
+          };
+        }
+      }
+
+      // Единичный потоковый запрос в ProxyAPI
       async function streamSinglePass({ model, maxTokens, systemPrompt, messagesPayload, onChunk, signal }) {
         const apiMessages = [
           { role: "system", content: systemPrompt },
@@ -2264,7 +2492,14 @@
           }
         }
 
-        const inputChars = apiMessages.reduce((acc, m) => acc + (m.content ? m.content.length : 0), 0);
+        const inputChars = apiMessages.reduce((acc, m) => {
+          if (typeof m.content === "string") return acc + m.content.length;
+          if (Array.isArray(m.content)) {
+            return acc + m.content.reduce((sub, p) => sub + (p.text ? p.text.length : 850), 0);
+          }
+          return acc;
+        }, 0);
+
         const promptTokens = usageData && typeof usageData.prompt_tokens === "number"
           ? usageData.prompt_tokens
           : Math.ceil(inputChars / 3.2);
@@ -2313,13 +2548,17 @@
         if ((!prompt && pendingFiles.length === 0) || !chat) return;
 
         const chatModelCfg = CHAT_MODELS[selectedChatModel] || CHAT_MODELS.dsChat;
+        const attachedImagesSnapshot = (pendingFiles || [])
+          .filter(f => f.type === "image")
+          .map(f => ({ name: f.name, dataUrl: f.dataUrl }));
 
-        const userDisplayText = prompt || `Проанализируй прикреплённые файлы (${pendingFiles.map(f => f.name).join(", ")}).`;
+        const userDisplayText = prompt || `Проанализируй прикреплённые материалы (${pendingFiles.map(f => f.name).join(", ")}).`;
         userPromptInput.value = "";
         chat.messages.push({
           role: "user",
           authorLabel: "Вы",
-          text: userDisplayText
+          text: userDisplayText,
+          images: attachedImagesSnapshot
         });
 
         const replyMsg = {
@@ -2337,25 +2576,24 @@
 
         const historyForApi = buildSharedConversationHistory(chat.messages.slice(0, -1));
 
-        const filesContext = buildAttachmentsContext();
-        if (filesContext) {
-          historyForApi.push({
-            role: "user",
-            content: `[Прикреплённые пользователем документы/тексты для этого чата]:${filesContext}`
-          });
-        }
-
-        if (chat.code && chat.code.trim()) {
-          historyForApi.push({
-            role: "user",
-            content: `[Текущий код в правом окне редактора, строк: ${chat.code.split("\n").length}]:\n${chat.code}`
-          });
-        }
-
         abortController = new AbortController();
         setGeneratingState(true, false, `${chatModelCfg.label} отвечает в чате...`);
 
         try {
+          const attachmentsMsg = await buildAttachmentsUserMessage(chat, chatModelCfg.supportsImages, abortController.signal);
+          if (attachmentsMsg) {
+            historyForApi.push(attachmentsMsg);
+          }
+
+          if (chat.code && chat.code.trim()) {
+            historyForApi.push({
+              role: "user",
+              content: `[Текущий код в правом окне редактора, строк: ${chat.code.split("\n").length}]:\n${chat.code}`
+            });
+          }
+
+          setGeneratingState(true, false, `${chatModelCfg.label} отвечает в чате...`);
+
           const result = await streamSinglePass({
             model: chatModelCfg.id,
             maxTokens: chatModelCfg.maxTokens,
@@ -2365,8 +2603,8 @@
             onChunk: (partial) => {
               replyMsg.text = partial;
               const lastBubble = chatMessages.lastElementChild;
-              if (lastBubble) {
-                lastBubble.lastElementChild.textContent = partial;
+              if (lastBubble && lastBubble.children[1]) {
+                lastBubble.children[1].textContent = partial;
                 chatMessages.scrollTop = chatMessages.scrollHeight;
               }
             }
@@ -2403,13 +2641,17 @@
 
         const modelKey = selectedCodeModel;
         const modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.claude;
+        const attachedImagesSnapshot = (pendingFiles || [])
+          .filter(f => f.type === "image")
+          .map(f => ({ name: f.name, dataUrl: f.dataUrl }));
 
-        if (prompt) {
+        if (prompt || attachedImagesSnapshot.length > 0) {
           userPromptInput.value = "";
           chat.messages.push({
             role: "user",
             authorLabel: "Вы",
-            text: prompt
+            text: prompt || `Напиши код по прикреплённым изображениям (${attachedImagesSnapshot.map(i => i.name).join(", ")}).`,
+            images: prompt ? attachedImagesSnapshot : attachedImagesSnapshot
           });
         }
 
@@ -2431,22 +2673,8 @@
 
         const baseMessages = buildSharedConversationHistory(chat.messages);
 
-        let taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче без каких-либо сокращений.";
-        const filesContext = buildAttachmentsContext();
-        if (filesContext) {
-          taskInstruction += `\n\nУчти прикреплённые пользователем документы и требования:${filesContext}`;
-        }
-        if (chat.code && chat.code.trim()) {
-          taskInstruction += `\n\nТекущий код в окне редактора (внеси нужные изменения, сохранив весь рабочий функционал):\n${chat.code}`;
-        }
-        if (prompt) {
-          taskInstruction += `\n\nПоследнее указание пользователя: ${prompt}`;
-        }
-
-        const conversation = [...baseMessages, { role: "user", content: taskInstruction }];
-
         abortController = new AbortController();
-        setGeneratingState(true, true, `${modelConfig.label} пишет код...`);
+        setGeneratingState(true, true, `${modelConfig.label} готовит код...`);
 
         let assembledCode = "";
         let totalInTokens = 0;
@@ -2454,6 +2682,24 @@
         const MAX_CONTINUATIONS = 5;
 
         try {
+          const attachmentsMsg = await buildAttachmentsUserMessage(chat, modelConfig.supportsImages, abortController.signal);
+          const conversation = [...baseMessages];
+          if (attachmentsMsg) {
+            conversation.push(attachmentsMsg);
+          }
+
+          let taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче и прикреплённым материалам без каких-либо сокращений.";
+          if (chat.code && chat.code.trim()) {
+            taskInstruction += `\n\nТекущий код в окне редактора (внеси нужные изменения, сохранив весь рабочий функционал):\n${chat.code}`;
+          }
+          if (prompt) {
+            taskInstruction += `\n\nПоследнее указание пользователя: ${prompt}`;
+          }
+
+          conversation.push({ role: "user", content: taskInstruction });
+
+          setGeneratingState(true, true, `${modelConfig.label} пишет код...`);
+
           for (let partIdx = 0; partIdx <= MAX_CONTINUATIONS; partIdx++) {
             const prefixBeforePart = assembledCode;
 
