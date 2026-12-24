@@ -41,9 +41,13 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 .msg-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid #dadce0; cursor: pointer; }
 .msg-files-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .msg-file-tag { font-size: 12px; background: #ffffff; border: 1px solid #dadce0; border-radius: 999px; padding: 2px 10px; color: #3c4043; }
-.chat-bottom-wrap { padding: 10px 20px 16px 20px; background: #ffffff; }
-.google-input-card { background: #ffffff; border: 1px solid #dadce0; border-radius: 26px; padding: 12px 16px 10px 18px; box-shadow: var(--shadow-input); display: flex; flex-direction: column; gap: 8px; transition: border-color 0.2s, box-shadow 0.2s; }
+.chat-bottom-wrap { padding: 10px 20px 16px 20px; background: #ffffff; position: relative; }
+.google-input-card { background: #ffffff; border: 1px solid #dadce0; border-radius: 26px; padding: 12px 16px 10px 18px; box-shadow: var(--shadow-input); display: flex; flex-direction: column; gap: 8px; transition: border-color 0.2s, box-shadow 0.2s; position: relative; }
 .google-input-card:focus-within { border-color: #9aa0a6; box-shadow: 0 6px 26px rgba(15, 23, 42, 0.1); }
+.emoji-popover { position: absolute; bottom: 54px; left: 14px; background: #ffffff; border: 1px solid #dadce0; border-radius: 18px; padding: 8px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14); display: none; grid-template-columns: repeat(8, 1fr); gap: 4px; z-index: 40; }
+.emoji-popover.open { display: grid; }
+.emoji-item-btn { border: none; background: transparent; font-size: 18px; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.14s; }
+.emoji-item-btn:hover { background: #f1f3f4; }
 .attached-files-bar { display: none; flex-wrap: wrap; gap: 6px; }
 .attached-files-bar.has-files { display: flex; }
 .file-pill { display: inline-flex; align-items: center; gap: 6px; background: #f1f3f4; border: 1px solid #e0e0e0; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; color: #1f1f1f; max-width: 100%; }
@@ -98,6 +102,8 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 .btn-sm { padding: 5px 12px; font-size: 12px; }
 .btn-attach-plus { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 20px; font-weight: 400; line-height: 1; background: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; flex-shrink: 0; }
 .btn-attach-plus:hover:not(:disabled) { background: #f1f3f4; color: #1f1f1f; }
+.btn-emoji-trigger { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; background: #f8f9fa; color: #3c4043; border: 1px solid #dadce0; flex-shrink: 0; }
+.btn-emoji-trigger:hover:not(:disabled) { background: #f1f3f4; }
 .editor-pane { flex: 1; border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; }
 .editor-toolbar { padding: 7px 12px; background: var(--glass-subtle); border-bottom: 1px solid var(--border-line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .toolbar-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -169,12 +175,14 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <div class="chat-messages" id="chatMessages"></div>
 <div class="chat-bottom-wrap">
 <div class="google-input-card">
+<div class="emoji-popover" id="emojiPopover"></div>
 <div class="attached-files-bar" id="attachedFilesBar"></div>
 <textarea id="userPromptInput" placeholder="Задайте вопрос, вставьте скриншот (Ctrl+V) или прикрепите файл через «+»..."></textarea>
 <div class="google-input-actions">
 <div class="actions-left">
 <input type="file" id="fileUploadInput" multiple accept=".html,.htm,.txt,.pdf,.py,.js,.css,.json,.md,.xml,.csv,.png,.jpg,.jpeg,.webp,.gif,image/*" style="display:none;">
 <button class="btn btn-attach-plus" id="attachFileBtn" title="Прикрепить код, PDF или картинку">+</button>
+<button class="btn btn-emoji-trigger" id="emojiPickerBtn" title="Вставить эмодзи в сообщение">🙂</button>
 <button class="btn btn-pastel-blue btn-sm" id="sendDeepSeekBtn">Отправить</button>
 <button class="btn btn-pastel-mint btn-sm" id="runClaudeBtn">Написать код</button>
 </div>
@@ -239,7 +247,7 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <span id="codeStats">Строк: 1 | Символов: 0</span>
 </footer>
 </div>
-<div class="modal-backdrop" id="rulesModal"><div class="modal-card"><div class="modal-header"><span>База знаний / Правила проекта</span><button class="btn btn-light btn-sm" id="closeRulesX">✕</button></div><div class="modal-body"><p style="color:#475569;">Впишите сюда общие правила поведения и требования. Сайт автоматически передаёт этот текст во все чаты для всех моделей.</p><textarea id="globalRulesTextarea" placeholder="Например: Отвечай кратко, по делу и простым человеческим языком..."></textarea></div><div class="modal-footer"><button class="btn btn-light" id="cancelRulesBtn">Закрыть</button><button class="btn btn-pastel-blue" id="saveRulesBtn">Сохранить правила</button></div></div></div>
+<div class="modal-backdrop" id="rulesModal"><div class="modal-card"><div class="modal-header"><span>База знаний / Правила проекта</span><button class="btn btn-light btn-sm" id="closeRulesX">✕</button></div><div class="modal-body"><p style="color:#475569;">Впишите сюда общие правила поведения и требования. Сайт автоматически передаёт этот текст во все чаты для всех моделей.</p><textarea id="globalRulesTextarea" placeholder="Например: Отвечай кратко, по делу и простым человеческим языком..."></textarea><hr><p style="color:#475569; margin-top: 12px;">Накопленные предпочтения по оценкам 👍/👎</p><textarea id="learnedPreferencesTextarea" placeholder="Здесь будут отображаться ваши предпочтения по оценкам ответов ИИ" style="height: 120px;"></textarea><div style="display: flex; justify-content: flex-end; margin-top: 8px;"><button class="btn btn-danger" id="clearFeedbackHistoryBtn">Очистить историю оценок</button></div></div><div class="modal-footer"><button class="btn btn-light" id="cancelRulesBtn">Закрыть</button><button class="btn btn-pastel-blue" id="saveRulesBtn">Сохранить правила</button></div></div></div>
 <div class="modal-backdrop" id="renameModal"><div class="modal-card" style="max-width: 400px;"><div class="modal-header"><span>Название проекта</span><button class="btn btn-light btn-sm" id="closeRenameX">✕</button></div><div class="modal-body"><input type="text" id="renameInput" style="width:100%; padding:10px 14px; border:1px solid rgba(148,163,184,0.4); border-radius:12px; font-size:14px; outline:none;"></div><div class="modal-footer"><button class="btn btn-light" id="cancelRenameBtn">Отмена</button><button class="btn btn-pastel-blue" id="confirmRenameBtn">Сохранить</button></div></div></div>
 <div class="modal-backdrop" id="deleteModal"><div class="modal-card" style="max-width: 420px;"><div class="modal-header"><span>Удаление проекта</span><button class="btn btn-light btn-sm" id="closeDeleteX">✕</button></div><div class="modal-body"><p>Вы действительно хотите удалить вкладку <strong id="deleteChatName"></strong>? История переписки и код этого чата будут полностью удалены из памяти браузера.</p></div><div class="modal-footer"><button class="btn btn-light" id="cancelDeleteBtn">Отмена</button><button class="btn btn-danger" id="confirmDeleteBtn">Удалить навсегда</button></div></div></div>
 <div class="modal-backdrop" id="imagePreviewModal"><div class="modal-card" style="max-width: 820px;"><div class="modal-header"><span id="imagePreviewTitle">Просмотр изображения</span><button class="btn btn-light btn-sm" id="closeImgPreviewX">✕</button></div><div class="modal-body" style="align-items:center; justify-content:center; background:#f8fafc;"><img id="imagePreviewFull" src="" alt="Изображение" style="max-width:100%; max-height:70vh; border-radius:12px; object-fit:contain;"></div></div></div>
@@ -271,10 +279,12 @@ const SYSTEM_ROLE_CHAT =
 "Ты — ассистент в веб-приложении КодМастер. " +
 "ФОРМАТ ОТВЕТА ПО УМОЛЧАНИЮ: начинай сразу с главного вывода (без вступлений и оправданий), отвечай тезисно, сжато, по делу и простым человеческим языком (5–7 коротких пунктов без воды). Развёрнутый, подробный ответ давай ТОЛЬКО когда пользователь прямо просит об этом («подробно», «распиши детально», «объясни целиком»). " +
 "ОФОРМЛЕНИЕ ТЕКСТА И СПИСКОВ: выделяй жирным (**ключевая мысль**) главные выводы и суть каждого пункта, чтобы ответ легко сканировался глазами. В списках НИКОГДА не используй маркеры-точки (•) — используй только нумерацию (1., 2., 3.) или дефисы (-). В конце ответа предлагай 1–2 конкретных следующих шага на выбор. " +
+"ЗАПРЕТ НА ЭМОДЗИ В ОТВЕТАХ: категорически запрещено использовать эмодзи и смайлики в твоих ответах — пиши только чистым текстом (пользователь сам может отправлять эмодзи, но ты их не ставь). " +
 "ЗАПРЕТ НА КОМПЬЮТЕРНЫЙ ЖАРГОН: объясняй суть так, будто говоришь с заказчиком-непрограммистом, при необходимости опирайся на понятные бытовые сравнения. Категорически запрещено писать в чате названия функций, переменных, куски кода и технические термины — описывай всё обычными понятными словами. " +
 "ТОЛЬКО ПО СУТИ: не придумывай надуманные придирки, косметику и «теоретические риски», если о них не спрашивали. При разборе ошибок называй ТОЛЬКО реальные критические сбои по схеме «Проблема — Исправлю так: ...». " +
 "НИКОГДА не спрашивай пользователя «Мы делаем правки в Notepad++ или в холсте?» и не упоминай внешние редакторы — код редактируется в правом окне этого сайта. " +
-"СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы, если пользователь прямо не попросил об этом. Не выводи в чат длинный код целиком.";
+"СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы, если пользователь прямо не попросил об этом. Не выводи в чат длинный код целиком. " +
+"ПОНЯТНОЕ ПОВЕДЕНИЕ НА НЕЧЁТКИХ ЗАПРОСАХ: если запрос пользователя сформулирован кратко, эмоционально или с опечатками — улавливай его реальную цель по контексту; если есть явная двусмысленность, задай 1–2 коротких уточняющих вопроса вместо додумывания.";
 const SYSTEM_ROLE_CODER_NEW =
 "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
 "СТРОГИЙ ЗАПРЕТ НА САМОДЕЯТЕЛЬНОСТЬ: создавай ТОЛЬКО те функции, элементы интерфейса и поведение, о которых прямо попросил пользователь или которые были согласованы в последнем плане в чате. Категорически запрещено по своей инициативе добавлять лишние кнопки, менять стиль/цвета или оставлять неиспользуемые функции («мёртвый» код). " +
@@ -294,11 +304,12 @@ const SYSTEM_ROLE_CODER_PATCH =
 "Если нужны уточнения у пользователя — задай короткий вопрос обычным текстом БЕЗ блоков <<<SEARCH.";
 const DB_NAME = "KodMasterDB", DB_VERSION = 1, STORE_CHATS = "chats", STORE_SETTINGS = "settings";
 let db = null, chats = [], activeChatId = null, globalRules = "", apiKey = "", currentMode = "code";
-let selectedChatModel = "dsChat", selectedCodeModel = "claude", abortController = null;
+let selectedChatModel = "dsChat", selectedCodeModel = "claude", abortController = null, learnedPreferences = "";
 let renameTargetId = null, deleteTargetId = null, searchMatches = [], currentMatchIdx = -1, pendingFiles = [];
 let usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 const apiKeyInput = document.getElementById("apiKeyInput"), saveKeyBtn = document.getElementById("saveKeyBtn"), openRulesBtn = document.getElementById("openRulesBtn"), newChatBtn = document.getElementById("newChatBtn");
 const tabsList = document.getElementById("tabsList"), chatMessages = document.getElementById("chatMessages"), attachedFilesBar = document.getElementById("attachedFilesBar"), fileUploadInput = document.getElementById("fileUploadInput"), attachFileBtn = document.getElementById("attachFileBtn");
+const emojiPickerBtn = document.getElementById("emojiPickerBtn"), emojiPopover = document.getElementById("emojiPopover");
 const userPromptInput = document.getElementById("userPromptInput"), sendDeepSeekBtn = document.getElementById("sendDeepSeekBtn"), runClaudeBtn = document.getElementById("runClaudeBtn"), stopGenBtn = document.getElementById("stopGenBtn");
 const chatModelDsBtn = document.getElementById("chatModelDsBtn"), chatModelHaikuBtn = document.getElementById("chatModelHaikuBtn");
 const canvasSpinner = document.getElementById("canvasSpinner"), modelClaudeBtn = document.getElementById("modelClaudeBtn"), modelQwenBtn = document.getElementById("modelQwenBtn"), modelKimiBtn = document.getElementById("modelKimiBtn");
@@ -311,6 +322,25 @@ const lastActionStat = document.getElementById("lastActionStat"), totalDsChatSta
 const resetStatsBtn = document.getElementById("resetStatsBtn"), balanceValue = document.getElementById("balanceValue"), refreshBalanceBtn = document.getElementById("refreshBalanceBtn");
 const rulesModal = document.getElementById("rulesModal"), globalRulesTextarea = document.getElementById("globalRulesTextarea"), renameModal = document.getElementById("renameModal"), renameInput = document.getElementById("renameInput");
 const deleteModal = document.getElementById("deleteModal"), deleteChatName = document.getElementById("deleteChatName"), imagePreviewModal = document.getElementById("imagePreviewModal"), imagePreviewTitle = document.getElementById("imagePreviewTitle"), imagePreviewFull = document.getElementById("imagePreviewFull");
+const EMOJI_LIST = ["😊", "😄", "👍", "👏", "🔥", "💡", "✅", "❤️", "🙏", "🤝", "👌", "🎉", "🤔", "😅", "🤦", "😤", "⚠️", "❌", "🚀", "⚡", "📌", "📝", "🎯", "💪"];
+EMOJI_LIST.forEach(em => {
+const b = document.createElement("button");
+b.type = "button";
+b.className = "emoji-item-btn";
+b.textContent = em;
+b.addEventListener("click", (e) => {
+e.stopPropagation();
+const start = userPromptInput.selectionStart || userPromptInput.value.length;
+const end = userPromptInput.selectionEnd || start;
+userPromptInput.value = userPromptInput.value.slice(0, start) + em + userPromptInput.value.slice(end);
+userPromptInput.focus();
+userPromptInput.selectionStart = userPromptInput.selectionEnd = start + em.length;
+emojiPopover.classList.remove("open");
+});
+emojiPopover.appendChild(b);
+});
+emojiPickerBtn.addEventListener("click", (e) => { e.stopPropagation(); emojiPopover.classList.toggle("open"); });
+document.addEventListener("click", (e) => { if (!emojiPopover.contains(e.target) && e.target !== emojiPickerBtn) emojiPopover.classList.remove("open"); });
 document.getElementById("closeImgPreviewX").addEventListener("click", () => imagePreviewModal.classList.remove("open"));
 imagePreviewModal.addEventListener("click", (e) => { if (e.target === imagePreviewModal) imagePreviewModal.classList.remove("open"); });
 function openImageLightbox(name, dataUrl) { imagePreviewTitle.textContent = name || "Просмотр изображения"; imagePreviewFull.src = dataUrl; imagePreviewModal.classList.add("open"); }
@@ -523,6 +553,117 @@ div.appendChild(authorRow);
 const contentWrap = document.createElement("div");
 renderSingleMessageContent(contentWrap, m);
 div.appendChild(contentWrap);
+
+// Добавляем панель оценки под сообщением ИИ
+if (m.role !== "user" && m.role !== "claude-log") {
+const feedbackPanel = document.createElement("div");
+feedbackPanel.className = "feedback-panel";
+feedbackPanel.style.marginTop = "8px";
+feedbackPanel.style.display = "flex";
+feedbackPanel.style.gap = "6px";
+feedbackPanel.style.flexWrap = "wrap";
+
+const likeBtn = document.createElement("button");
+likeBtn.className = "btn btn-sm";
+likeBtn.style.padding = "3px 8px";
+likeBtn.style.fontSize = "14px";
+likeBtn.textContent = "👍";
+likeBtn.dataset.feedback = "like";
+if (m.feedback === "like") likeBtn.style.background = "#d1fae5";
+likeBtn.addEventListener("click", () => handleFeedbackClick(m, "like"));
+
+const dislikeBtn = document.createElement("button");
+dislikeBtn.className = "btn btn-sm";
+dislikeBtn.style.padding = "3px 8px";
+dislikeBtn.style.fontSize = "14px";
+dislikeBtn.textContent = "👎";
+dislikeBtn.dataset.feedback = "dislike";
+if (m.feedback === "dislike") dislikeBtn.style.background = "#fee2e2";
+dislikeBtn.addEventListener("click", () => handleFeedbackClick(m, "dislike"));
+
+feedbackPanel.appendChild(likeBtn);
+feedbackPanel.appendChild(dislikeBtn);
+
+// Контейнер для дополнительных кнопок и поля ввода
+const extraContainer = document.createElement("div");
+extraContainer.className = "feedback-extra";
+extraContainer.style.display = "none";
+extraContainer.style.flexBasis = "100%";
+extraContainer.style.marginTop = "6px";
+extraContainer.style.display = "flex";
+extraContainer.style.flexWrap = "wrap";
+extraContainer.style.gap = "6px";
+
+// Создаем кнопки в зависимости от типа оценки
+if (m.feedback === "like") {
+const options = [
+"Отлично по длине и сути",
+"Супер подача и стиль",
+"Точный разбор / идея"
+];
+options.forEach(opt => {
+const btn = document.createElement("button");
+btn.className = "btn btn-sm";
+btn.style.padding = "2px 8px";
+btn.style.fontSize = "12px";
+btn.textContent = opt;
+if (m.feedbackComment === opt) { btn.style.background = "#a7f3d0"; btn.style.fontWeight = "700"; btn.style.borderColor = "#34d399"; }
+btn.addEventListener("click", () => saveFeedbackComment(m, opt));
+extraContainer.appendChild(btn);
+});
+extraContainer.style.display = "flex";
+}
+
+if (m.feedback === "dislike") {
+const options = [
+"Слишком длинно / много воды",
+"Сложный язык / термины",
+"Ответил не по сути вопроса"
+];
+options.forEach(opt => {
+const btn = document.createElement("button");
+btn.className = "btn btn-sm";
+btn.style.padding = "2px 8px";
+btn.style.fontSize = "12px";
+btn.textContent = opt;
+if (m.feedbackComment === opt) { btn.style.background = "#fecaca"; btn.style.fontWeight = "700"; btn.style.borderColor = "#f87171"; }
+btn.addEventListener("click", () => saveFeedbackComment(m, opt));
+extraContainer.appendChild(btn);
+});
+
+// Поле ввода для своего комментария
+const customInput = document.createElement("input");
+customInput.type = "text";
+customInput.placeholder = "Свой комментарий...";
+if (m.feedbackComment && !options.includes(m.feedbackComment)) customInput.value = m.feedbackComment;
+customInput.style.padding = "3px 6px";
+customInput.style.fontSize = "12px";
+customInput.style.borderRadius = "6px";
+customInput.style.border = "1px solid #ccc";
+
+const okBtn = document.createElement("button");
+okBtn.className = "btn btn-sm";
+okBtn.style.padding = "2px 8px";
+okBtn.style.fontSize = "12px";
+okBtn.textContent = "OK";
+okBtn.addEventListener("click", () => {
+if (customInput.value.trim()) saveFeedbackComment(m, customInput.value.trim());
+});
+
+const customContainer = document.createElement("div");
+customContainer.style.display = "flex";
+customContainer.style.gap = "4px";
+customContainer.appendChild(customInput);
+customContainer.appendChild(okBtn);
+
+extraContainer.appendChild(customContainer);
+extraContainer.style.display = "flex";
+}
+
+feedbackPanel.appendChild(extraContainer);
+div.appendChild(feedbackPanel);
+}
+
 }
 if (Array.isArray(m.attachedDocNames) && m.attachedDocNames.length > 0) {
 const tagsWrap = document.createElement("div");
@@ -539,6 +680,48 @@ div.appendChild(imgGrid);
 chatMessages.appendChild(div);
 });
 chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+const FEEDBACK_BASE_LIKE = "Общий стиль и длина ответов в целом нравятся.";
+const FEEDBACK_BASE_DISLIKE = "Часть ответов не понравилась — отвечай точнее, короче и проще.";
+const FEEDBACK_RULES = {
+"Отлично по длине и сути": "Длина и суть ответов подходят — сохраняй такой формат.",
+"Супер подача и стиль": "Подача и стиль нравятся — сохраняй тон.",
+"Точный разбор / идея": "Ценит точный разбор и конкретные идеи по сути.",
+"Слишком длинно / много воды": "Отвечай короче, без воды.",
+"Сложный язык / термины": "Пиши проще, без сложных терминов.",
+"Ответил не по сути вопроса": "Отвечай строго по сути заданного вопроса."
+};
+async function addLearnedRule(rule, dropRules) {
+let lines = (learnedPreferences || "").split("\n").map(s => s.trim()).filter(Boolean);
+if (dropRules) lines = lines.filter(l => !dropRules.includes(l));
+if (rule && !lines.some(l => l.toLowerCase() === rule.toLowerCase())) lines.push(rule);
+if (lines.length > 7) lines = lines.slice(-7);
+learnedPreferences = lines.join("\n");
+await dbSaveSetting("learnedPreferences", learnedPreferences);
+}
+async function handleFeedbackClick(m, type) {
+const chat = getActiveChat();
+if (!chat) return;
+if (m.feedback !== type) { m.feedback = type; m.feedbackComment = ""; }
+if (!m.feedbackComment) {
+await addLearnedRule(type === "like" ? FEEDBACK_BASE_LIKE : FEEDBACK_BASE_DISLIKE, [type === "like" ? FEEDBACK_BASE_DISLIKE : FEEDBACK_BASE_LIKE]);
+}
+await dbSaveChat(chat);
+const keepScroll = chatMessages.scrollTop;
+renderMessages(chat.messages);
+chatMessages.scrollTop = keepScroll;
+}
+async function saveFeedbackComment(m, comment) {
+const chat = getActiveChat();
+if (!chat || !comment) return;
+const rule = FEEDBACK_RULES[comment] || ("Пожелание пользователя: " + comment.slice(0, 120));
+m.feedbackComment = comment;
+await addLearnedRule(rule, [FEEDBACK_BASE_LIKE, FEEDBACK_BASE_DISLIKE]);
+await dbSaveChat(chat);
+const keepScroll = chatMessages.scrollTop;
+renderMessages(chat.messages);
+chatMessages.scrollTop = keepScroll;
+showToast("Оценка сохранена и учтена для всех моделей.");
 }
 function buildSharedConversationHistory(messagesSlice) {
 const chatRoles = ["user", "deepseek", "haikuChat", "qwenChat", "kimiChat", "claudeChat"];
@@ -892,7 +1075,27 @@ function setGeneratingState(isBusy, isCodeGen = false, customStatus = "") {
 sendDeepSeekBtn.disabled = isBusy; runClaudeBtn.disabled = isBusy; attachFileBtn.disabled = isBusy;
 stopGenBtn.style.display = isBusy ? "inline-flex" : "none";
 canvasSpinner.classList.toggle("active", Boolean(isBusy && isCodeGen));
-statusText.textContent = customStatus || (isBusy ? "Модель работает..." : "Готово.");
+if (isBusy) {
+if (window.generationTimer) clearInterval(window.generationTimer);
+window.generationStartTime = performance.now();
+window.generationTimer = setInterval(() => {
+const elapsed = (performance.now() - window.generationStartTime) / 1000;
+statusText.textContent = `${customStatus || "Модель работает..."} (${elapsed.toFixed(1).replace(".", ",")} сек)`;
+}, 100);
+} else {
+if (window.generationTimer) {
+clearInterval(window.generationTimer);
+window.generationTimer = null;
+const elapsed = (performance.now() - window.generationStartTime) / 1000;
+if (elapsed > 0.1) {
+statusText.textContent = `Готово за ${elapsed.toFixed(1).replace(".", ",")} сек.`;
+} else {
+statusText.textContent = customStatus || "Готово.";
+}
+} else {
+statusText.textContent = customStatus || "Готово.";
+}
+}
 }
 stopGenBtn.addEventListener("click", () => { if (abortController) abortController.abort(); });
 sendDeepSeekBtn.addEventListener("click", async () => {
@@ -910,7 +1113,8 @@ chat.messages.push({ role: "user", authorLabel: "Вы", text: userDisplayText, a
 const replyMsg = { role: chatModelCfg.cssRole, authorLabel: chatModelCfg.label, text: "" };
 chat.messages.push(replyMsg);
 renderMessages(chat.messages);
-const combinedSystem = globalRules.trim() ? `${SYSTEM_ROLE_CHAT}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : SYSTEM_ROLE_CHAT;
+let combinedSystem = globalRules.trim() ? `${SYSTEM_ROLE_CHAT}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : SYSTEM_ROLE_CHAT;
+if (learnedPreferences && learnedPreferences.trim()) combinedSystem += "\n\nУЧТЁННЫЕ ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ ПО ОЦЕНКАМ:\n" + learnedPreferences.trim();
 const historyForApi = buildSharedConversationHistory(chat.messages.slice(0, -1));
 if (attData.imagePartsForCurrentTurn.length > 0 && historyForApi.length > 0) {
 const lastTurn = historyForApi[historyForApi.length - 1];
@@ -957,7 +1161,8 @@ logMsg = { role: "claude-log", authorLabel: "Редактор кода", text: i
 chat.messages.push(logMsg); renderMessages(chat.messages);
 if (currentMode !== "code") switchMode("code");
 const baseCoderSystem = isPatchMode ? SYSTEM_ROLE_CODER_PATCH : SYSTEM_ROLE_CODER_NEW;
-const combinedSystem = globalRules.trim() ? `${baseCoderSystem}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : baseCoderSystem;
+let combinedSystem = globalRules.trim() ? `${baseCoderSystem}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : baseCoderSystem;
+if (learnedPreferences && learnedPreferences.trim()) combinedSystem += "\n\nУЧТЁННЫЕ ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ ПО ОЦЕНКАМ:\n" + learnedPreferences.trim();
 const conversation = buildSharedConversationHistory(chat.messages.slice(0, -1));
 if (attData.imagePartsForCurrentTurn.length > 0 && conversation.length > 0) {
 const lastTurn = conversation[conversation.length - 1];
@@ -1086,10 +1291,40 @@ sendDeepSeekBtn.click();
 }
 });
 saveKeyBtn.addEventListener("click", async () => { apiKey = apiKeyInput.value.trim(); await dbSaveSetting("proxyApiKey", apiKey); showToast(apiKey ? "Ключ Прокси АПИ сохранён в браузере." : "Ключ очищен."); fetchProxyBalance(true); });
-openRulesBtn.addEventListener("click", () => { globalRulesTextarea.value = globalRules; rulesModal.classList.add("open"); });
-document.getElementById("saveRulesBtn").addEventListener("click", async () => { globalRules = globalRulesTextarea.value; await dbSaveSetting("globalRules", globalRules); rulesModal.classList.remove("open"); showToast("Правила сохранены и подключены ко всем чатам."); });
+openRulesBtn.addEventListener("click", () => { 
+globalRulesTextarea.value = globalRules; 
+document.getElementById("learnedPreferencesTextarea").value = learnedPreferences; 
+rulesModal.classList.add("open"); 
+});
+
+document.getElementById("saveRulesBtn").addEventListener("click", async () => { 
+globalRules = globalRulesTextarea.value; 
+await dbSaveSetting("globalRules", globalRules); 
+// Сохраняем также learnedPreferences из textarea
+const learnedPrefsTextarea = document.getElementById("learnedPreferencesTextarea");
+if (learnedPrefsTextarea) {
+learnedPreferences = learnedPrefsTextarea.value;
+await dbSaveSetting("learnedPreferences", learnedPreferences);
+}
+rulesModal.classList.remove("open"); 
+showToast("Правила и предпочтения сохранены и подключены ко всем чатам."); 
+});
+
 document.getElementById("cancelRulesBtn").addEventListener("click", () => rulesModal.classList.remove("open"));
 document.getElementById("closeRulesX").addEventListener("click", () => rulesModal.classList.remove("open"));
+document.getElementById("clearFeedbackHistoryBtn").addEventListener("click", async () => {
+learnedPreferences = "";
+await dbSaveSetting("learnedPreferences", "");
+document.getElementById("learnedPreferencesTextarea").value = "";
+for (const c of chats) {
+let changed = false;
+c.messages.forEach(msg => { if (msg.feedback || msg.feedbackComment) { delete msg.feedback; delete msg.feedbackComment; changed = true; } });
+if (changed) await dbSaveChat(c);
+}
+const activeChat = getActiveChat();
+if (activeChat) renderMessages(activeChat.messages);
+showToast("История оценок очищена.");
+});
 document.getElementById("confirmRenameBtn").addEventListener("click", async () => { const newName = renameInput.value.trim(); if (newName && renameTargetId) { const target = chats.find(c => c.id === renameTargetId); if (target) { target.title = newName; await dbSaveChat(target); renderTabs(); } } renameModal.classList.remove("open"); });
 document.getElementById("cancelRenameBtn").addEventListener("click", () => renameModal.classList.remove("open"));
 document.getElementById("closeRenameX").addEventListener("click", () => renameModal.classList.remove("open"));
@@ -1117,6 +1352,8 @@ usageStats = { ...usageStats, ...savedStats };
 }
 updateBillingUI();
 globalRules = await dbGetSetting("globalRules");
+// Инициализируем learnedPreferences
+learnedPreferences = await dbGetSetting("learnedPreferences") || "";
 const savedChatModel = await dbGetSetting("selectedChatModel");
 if (savedChatModel && CHAT_MODELS[savedChatModel]) await selectChatModel(savedChatModel);
 const savedModel = await dbGetSetting("selectedCodeModel");
