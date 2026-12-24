@@ -32,7 +32,6 @@
   .rich-text hr { border: none; border-top: 1px solid #e5e7eb; margin: 12px 0; }
   .rich-text code { font-family: "Consolas", monospace; font-size: 14px; background: #f1f3f4; padding: 2px 6px; border-radius: 6px; color: #111827; }
   .rich-text pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; overflow-x: auto; font-family: "Consolas", monospace; font-size: 13.5px; line-height: 1.5; margin: 8px 0; }
-  .thinking-box { font-size: 14px; line-height: 1.5; color: #5f6368; background: #f8fafc; border-left: 3px solid #94a3b8; padding: 8px 12px; border-radius: 0 10px 10px 0; margin-bottom: 10px; white-space: pre-wrap; }
   .msg-images-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .msg-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid #dadce0; cursor: pointer; }
   .msg-files-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -115,17 +114,18 @@
   .npp-container { position: relative; flex: 1; display: flex; overflow: hidden; background: var(--code-bg); }
   .npp-gutter { width: 50px; background: var(--gutter-bg); color: var(--gutter-text); border-right: 1px solid var(--border-line); padding: 14px 8px 14px 4px; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; line-height: 21px; text-align: right; user-select: none; overflow: hidden; flex-shrink: 0; }
   .npp-editor-wrap { position: relative; flex: 1; overflow: hidden; }
-  .npp-highlight, .npp-textarea { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 14px; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; line-height: 21px; tab-size: 2; white-space: pre; overflow: auto; border: none; outline: none; }
+  /* Правка 3: Полная синхронизация шрифта, отступов, переносов и полосы прокрутки между фоновой подсветкой и полем ввода */
+  .npp-highlight, .npp-textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 14px; box-sizing: border-box; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; font-weight: 400; font-style: normal; line-height: 21px; letter-spacing: 0; word-spacing: 0; font-variant-ligatures: none; tab-size: 2; -moz-tab-size: 2; white-space: pre; overflow-wrap: normal; word-break: normal; overflow-x: auto; overflow-y: scroll; scrollbar-gutter: stable; border: none; outline: none; }
   .npp-highlight { pointer-events: none; color: #0f172a; background: transparent; z-index: 1; }
   .npp-textarea { color: transparent; background: transparent; caret-color: #0f172a; resize: none; z-index: 2; }
   .npp-textarea::selection { background: rgba(100, 116, 139, 0.24); }
-  .tok-tag { color: #0000ff; font-weight: 600; }
+  .tok-tag { color: #0000ff; }
   .tok-attr { color: #ff0000; }
   .tok-str { color: #800080; }
-  .tok-comm { color: #008000; font-style: italic; }
-  .tok-kw { color: #0000ff; font-weight: 700; }
+  .tok-comm { color: #008000; }
+  .tok-kw { color: #0000ff; }
   .tok-num { color: #ff8000; }
-  .tok-search { background-color: var(--search-hl); border-bottom: 2px solid #eab308; border-radius: 2px; }
+  .tok-search { background-color: var(--search-hl); border-radius: 2px; }
   .preview-container { flex: 1; display: none; flex-direction: column; overflow: hidden; background: #ffffff; }
   .preview-iframe { width: 100%; height: 100%; border: none; background: #ffffff; }
   .python-readonly-view { width: 100%; height: 100%; padding: 16px; overflow: auto; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; line-height: 21px; background: #f8fafc; color: #0f172a; white-space: pre; }
@@ -307,11 +307,13 @@
 
    const PROXY_API_URL = "https://api.proxyapi.ru/v1/chat/completions";
    const PROXY_BALANCE_URL = "https://api.proxyapi.ru/proxyapi/balance";
+   const FIRST_BYTE_TIMEOUT_MS = 60000;
+   const MAX_HISTORY_TAIL = 12;
 
    const CHAT_MODELS = {
-    dsChat: { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek", billingKey: "dsChat", cssRole: "deepseek", supportsImages: true, useStreamOptions: true, maxTokens: 2048 },
-    deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", billingKey: "deepseekPro", cssRole: "deepseekPro", supportsImages: false, useStreamOptions: true, maxTokens: 4096 },
-    claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", billingKey: "claude", cssRole: "claudeChat", supportsImages: true, useStreamOptions: false, maxTokens: 4096 }
+    dsChat: { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek", billingKey: "dsChat", cssRole: "deepseek", supportsImages: true, useStreamOptions: true, maxTokens: 2048, disableThinkingType: "deepseek" },
+    deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", billingKey: "deepseekPro", cssRole: "deepseekPro", supportsImages: false, useStreamOptions: true, maxTokens: 4096, disableThinkingType: "deepseek" },
+    claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", billingKey: "claude", cssRole: "claudeChat", supportsImages: true, useStreamOptions: false, maxTokens: 4096, disableThinkingType: "claude" }
    };
 
    const MODEL_PRICES = {
@@ -321,23 +323,26 @@
    };
 
    const CODE_MODELS = {
-    claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", supportsImages: true, useStreamOptions: false, maxTokens: 64000 },
-    deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", supportsImages: false, useStreamOptions: true, maxTokens: 128000 }
+    claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", supportsImages: true, useStreamOptions: false, maxTokens: 64000, disableThinkingType: "claude" },
+    deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", supportsImages: false, useStreamOptions: true, maxTokens: 128000, disableThinkingType: "deepseek" }
    };
 
    const SYSTEM_ROLE_CHAT =
     "Ты — ассистент в веб-приложении КодМастер. " +
     "Главное требование: отвечай КРАТКО, ЁМКО, ПО СУЩЕСТВУ и простым человеческим языком. Категорически запрещено писать длинные полотна, воду, повторы и лишние вступления. " +
     "НИКОГДА не спрашивай пользователя «Мы делаем правки в Notepad++ или в холсте?» и не упоминай внешние редакторы — код всегда редактируется прямо в правом окне этого сайта. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы (style.css, script.js и т.д.), если пользователь прямо не попросил об этом. " +
     "Если разбираешь ошибку или предлагаешь правки — пиши коротко по схеме «Проблема — Исправлю так: ...» (не более 2–4 предложений на пункт) и не выводи в чат длинный код целиком.";
 
    const SYSTEM_ROLE_CODER_NEW =
     "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
-    "Выдавай ТОЛЬКО полный, чистый, рабочий код с нуля без сокращений, пропусков и комментариев вроде '// остальной код здесь'. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: всегда собирай весь проект в ОДИН единый самодостаточный файл (для веб-страницы — единый HTML со встроенными CSS и JS). Категорически запрещено самовольно делить код на отдельные файлы или создавать заглушки вида '// остальной код здесь'. Разбивка на несколько файлов допускается ТОЛЬКО после прямого приказа пользователя в последнем сообщении. " +
+    "Выдавай ТОЛЬКО полный, чистый, рабочий код с нуля без сокращений и пояснений. " +
     "Если задача неясна или не хватает данных — НЕ пиши код и не стирай окно, а задай короткий уточняющий вопрос обычным текстом.";
 
    const SYSTEM_ROLE_CODER_PATCH =
     "Ты — ведущий разработчик в лаборатории кода КодМастер. В правом окне уже есть готовый код. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: категорически запрещено самовольно выносить CSS, JS или модули в отдельные файлы — все изменения вносятся только внутрь текущего единого файла. " +
     "КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО переписывать весь файл заново! Выдавай ТОЛЬКО точечные блоки замен в строгом формате:\n" +
     "<<<SEARCH\n[точный фрагмент из текущего кода]\n===\n[новый фрагмент]\n>>>\n" +
     "Можно выдать несколько блоков подряд. Блок SEARCH обязан посимвольно совпадать с исходным кодом. " +
@@ -736,16 +741,9 @@
 
    function renderSingleMessageContent(container, m) {
     container.innerHTML = "";
-    if (m.thinking && m.thinking.trim()) {
-     const thinkDiv = document.createElement("div");
-     thinkDiv.className = "thinking-box";
-     const previewThink = m.thinking.length > 420 ? "..." + m.thinking.slice(-420) : m.thinking;
-     thinkDiv.textContent = "Ход рассуждений модели:\n" + previewThink;
-     container.appendChild(thinkDiv);
-    }
     const richDiv = document.createElement("div");
     richDiv.className = "rich-text";
-    richDiv.innerHTML = formatMarkdownToCleanHTML(m.text || (m.thinking ? "Формулирую ответ..." : "Думаю..."));
+    richDiv.innerHTML = formatMarkdownToCleanHTML(m.text || "Формулирую ответ...");
     container.appendChild(richDiv);
    }
 
@@ -810,20 +808,31 @@
     chatMessages.scrollTop = chatMessages.scrollHeight;
    }
 
-   // Формируем стабильную префиксную историю чата (с сохранением текста вложенных файлов и описаний картинок) для кэширования
+   // Правка 4: Ограничение истории диалога (сохраняем первое сообщение с исходной задачей + последние 12 сообщений)
    function buildSharedConversationHistory(messagesSlice) {
     const chatRoles = ["user", "deepseek", "deepseekPro", "claudeChat"];
-    return messagesSlice
-     .filter(m => chatRoles.includes(m.role))
-     .map(m => {
-      if (m.role === "user") {
-       let fullContent = m.text;
-       if (m.apiExtraContext) fullContent += m.apiExtraContext;
-       return { role: "user", content: fullContent };
-      }
-      const speaker = getMessageAuthorTitle(m);
-      return { role: "assistant", content: `[Ответ модели ${speaker}]:\n${m.text}` };
-     });
+    const relevant = messagesSlice.filter(m => chatRoles.includes(m.role));
+
+    let selectedMessages = relevant;
+    if (relevant.length > MAX_HISTORY_TAIL + 1) {
+     const firstUserIdx = relevant.findIndex(m => m.role === "user");
+     const tail = relevant.slice(-MAX_HISTORY_TAIL);
+     if (firstUserIdx !== -1 && firstUserIdx < relevant.length - MAX_HISTORY_TAIL) {
+      selectedMessages = [relevant[firstUserIdx], ...tail];
+     } else {
+      selectedMessages = tail;
+     }
+    }
+
+    return selectedMessages.map(m => {
+     if (m.role === "user") {
+      let fullContent = m.text;
+      if (m.apiExtraContext) fullContent += m.apiExtraContext;
+      return { role: "user", content: fullContent };
+     }
+     const speaker = getMessageAuthorTitle(m);
+     return { role: "assistant", content: `[Ответ модели ${speaker}]:\n${m.text}` };
+    });
    }
 
    function looksLikeCodeFile(fileName, content) {
@@ -1212,7 +1221,6 @@
     return existingCode + nextPart;
    }
 
-   // Правка 2: Применение точечных блоков замен <<<SEARCH ... === ... >>> к существующему коду
    function applySearchReplaceBlocks(baseCode, modelResponse) {
     const cleanResp = stripMarkdownFences(modelResponse);
     const blockRegex = /<<<SEARCH\r?\n([\s\S]*?)\r?\n===\r?\n([\s\S]*?)\r?\n>>>/g;
@@ -1235,7 +1243,6 @@
     return { updatedCode, appliedCount, failedCount };
    }
 
-   // Правка 3: Проверка, является ли ответ модели при написании кода реальным кодом/патчем, а не текстовым вопросом
    function isResponseActualCodeOrPatch(rawText, isPatchMode) {
     const clean = stripMarkdownFences(rawText).trim();
     if (!clean) return false;
@@ -1246,7 +1253,6 @@
     return codeIndicators.test(clean);
    }
 
-   // Правка 4: Определение, просит ли пользователь в чате посмотреть/проверить код в правом окне
    function userExplicitlyAsksAboutCode(promptText) {
     if (!promptText) return false;
     return /(код|ошибк|баг|поправ|исправ|проверь|строк|функци|скрипт|верстк|вёрстк|стил|кнопк|окн|справа|html|css|js|python|py)/i.test(promptText);
@@ -1254,7 +1260,6 @@
 
    function estimateTokens(str) { return str ? Math.ceil(str.length / 3.2) : 0; }
 
-   // Правка 1: Подготовка вложений перед отправкой, сохранение текста в историю и мгновенная очистка панели вложений
    async function consumeAndPrepareAttachments(chat, supportsImages, signal) {
     const filesSnapshot = [...(pendingFiles || [])];
     if (filesSnapshot.length === 0) {
@@ -1271,7 +1276,6 @@
     const docNames = textFiles.map(f => f.name);
     const imageSnapshots = imageFiles.map(f => ({ name: f.name, dataUrl: f.dataUrl }));
 
-    // Очищаем панель вложений сразу после фиксации перед запросом, чтобы не сжигать токены повторно
     pendingFiles.length = 0;
     chat.attachments = [];
     renderAttachedFiles();
@@ -1293,6 +1297,7 @@
         model: CHAT_MODELS.dsChat.id,
         maxTokens: 2048,
         useStreamOptions: true,
+        disableThinkingType: "deepseek",
         systemPrompt: "Кратко и точно перепиши весь текст и ключевые детали интерфейса с прикреплённого изображения без лишней воды.",
         messagesPayload: [{ role: "user", content: [{ type: "text", text: "Извлеки текст и суть с этого изображения:" }, { type: "image_url", image_url: { url: imgObj.dataUrl } }] }],
         signal: signal,
@@ -1313,78 +1318,117 @@
     };
    }
 
-   async function streamSinglePass({ model, maxTokens, useStreamOptions, systemPrompt, messagesPayload, onChunk, onThinking, signal }) {
+   // Правка 2: Потоковый запрос с таймаутом 60 секунд на ожидание первого байта ответа
+   async function streamSinglePass({ model, maxTokens, useStreamOptions, disableThinkingType, systemPrompt, messagesPayload, onChunk, signal }) {
     const apiMessages = [{ role: "system", content: systemPrompt }, ...messagesPayload];
     const requestBody = { model, max_tokens: maxTokens, messages: apiMessages, stream: true };
     if (useStreamOptions) requestBody.stream_options = { include_usage: true };
 
-    const response = await fetch(PROXY_API_URL, {
-     method: "POST",
-     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
-     body: JSON.stringify(requestBody),
-     signal
-    });
-
-    if (!response.ok) {
-     let errDetail = "Код ошибки: " + response.status;
-     try {
-      const errText = await response.text();
-      const errJson = JSON.parse(errText);
-      if (errJson.error && errJson.error.message) errDetail += " — " + errJson.error.message;
-      else if (errText) errDetail += " — " + errText.slice(0, 200);
-     } catch (e) {}
-     throw new Error(errDetail);
+    if (disableThinkingType === "deepseek") {
+     requestBody.reasoning_effort = "low";
+     requestBody.thinking = { type: "disabled" };
+    } else if (disableThinkingType === "claude") {
+     requestBody.reasoning_effort = "low";
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = "", passText = "", thinkingText = "", finishReason = "stop", usageData = null;
+    const reqController = new AbortController();
+    let timedOut = false;
+    let firstByteReceived = false;
 
-    while (true) {
-     const { done, value } = await reader.read();
-     if (done) break;
-     buffer += decoder.decode(value, { stream: true });
-     const lines = buffer.split("\n");
-     buffer = lines.pop();
+    const onExternalAbort = () => reqController.abort();
+    if (signal) {
+     if (signal.aborted) reqController.abort();
+     else signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
 
-     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      if (!trimmed.startsWith("data:")) {
-       try {
-        const rawErr = JSON.parse(trimmed);
-        if (rawErr.error && rawErr.error.message) throw new Error(rawErr.error.message);
-       } catch (e) { if (e.message && !e.message.includes("JSON")) throw e; }
-       continue;
-      }
-
-      const dataStr = trimmed.slice(5).trim();
-      if (dataStr === "[DONE]") continue;
-
-      try {
-       const parsed = JSON.parse(dataStr);
-       if (parsed.error && parsed.error.message) throw new Error(parsed.error.message);
-       if (parsed.usage) usageData = parsed.usage;
-       const choice = parsed.choices && parsed.choices[0];
-       if (choice) {
-        if (choice.finish_reason) finishReason = choice.finish_reason;
-        const delta = choice.delta || {};
-        if (delta.reasoning_content) { thinkingText += delta.reasoning_content; if (onThinking) onThinking(thinkingText); }
-        if (delta.content) { passText += delta.content; onChunk(passText); }
-       }
-      } catch (e) { if (e.message && !e.message.includes("JSON")) throw e; }
+    const firstByteTimer = setTimeout(() => {
+     if (!firstByteReceived) {
+      timedOut = true;
+      reqController.abort();
      }
+    }, FIRST_BYTE_TIMEOUT_MS);
+
+    try {
+     const response = await fetch(PROXY_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() },
+      body: JSON.stringify(requestBody),
+      signal: reqController.signal
+     });
+
+     if (!response.ok) {
+      clearTimeout(firstByteTimer);
+      let errDetail = "Код ошибки: " + response.status;
+      try {
+       const errText = await response.text();
+       const errJson = JSON.parse(errText);
+       if (errJson.error && errJson.error.message) errDetail += " — " + errJson.error.message;
+       else if (errText) errDetail += " — " + errText.slice(0, 200);
+      } catch (e) {}
+      throw new Error(errDetail);
+     }
+
+     const reader = response.body.getReader();
+     const decoder = new TextDecoder("utf-8");
+     let buffer = "", passText = "", finishReason = "stop", usageData = null;
+
+     while (true) {
+      const { done, value } = await reader.read();
+      if (!firstByteReceived) {
+       firstByteReceived = true;
+       clearTimeout(firstByteTimer);
+      }
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+
+      for (const line of lines) {
+       const trimmed = line.trim();
+       if (!trimmed) continue;
+       if (!trimmed.startsWith("data:")) {
+        try {
+         const rawErr = JSON.parse(trimmed);
+         if (rawErr.error && rawErr.error.message) throw new Error(rawErr.error.message);
+        } catch (e) { if (e.message && !e.message.includes("JSON")) throw e; }
+        continue;
+       }
+
+       const dataStr = trimmed.slice(5).trim();
+       if (dataStr === "[DONE]") continue;
+
+       try {
+        const parsed = JSON.parse(dataStr);
+        if (parsed.error && parsed.error.message) throw new Error(parsed.error.message);
+        if (parsed.usage) usageData = parsed.usage;
+        const choice = parsed.choices && parsed.choices[0];
+        if (choice) {
+         if (choice.finish_reason) finishReason = choice.finish_reason;
+         const delta = choice.delta || {};
+         if (delta.content) { passText += delta.content; onChunk(passText); }
+        }
+       } catch (e) { if (e.message && !e.message.includes("JSON")) throw e; }
+      }
+     }
+
+     const inputChars = apiMessages.reduce((acc, m) => {
+      if (typeof m.content === "string") return acc + m.content.length;
+      if (Array.isArray(m.content)) return acc + m.content.reduce((sub, p) => sub + (p.text ? p.text.length : 850), 0);
+      return acc;
+     }, 0);
+
+     const promptTokens = usageData && typeof usageData.prompt_tokens === "number" ? usageData.prompt_tokens : Math.ceil(inputChars / 3.2);
+     const completionTokens = usageData && typeof usageData.completion_tokens === "number" ? usageData.completion_tokens : estimateTokens(passText);
+     return { text: passText, finishReason, promptTokens, completionTokens };
+    } catch (err) {
+     if (timedOut) {
+      throw new Error("Превышено время ожидания ответа от сервера (60 сек). Попробуйте отправить запрос ещё раз.");
+     }
+     throw err;
+    } finally {
+     clearTimeout(firstByteTimer);
+     if (signal) signal.removeEventListener("abort", onExternalAbort);
     }
-
-    const inputChars = apiMessages.reduce((acc, m) => {
-     if (typeof m.content === "string") return acc + m.content.length;
-     if (Array.isArray(m.content)) return acc + m.content.reduce((sub, p) => sub + (p.text ? p.text.length : 850), 0);
-     return acc;
-    }, 0);
-
-    const promptTokens = usageData && typeof usageData.prompt_tokens === "number" ? usageData.prompt_tokens : Math.ceil(inputChars / 3.2);
-    const completionTokens = usageData && typeof usageData.completion_tokens === "number" ? usageData.completion_tokens : estimateTokens(passText + thinkingText);
-    return { text: passText, thinking: thinkingText, finishReason, promptTokens, completionTokens };
    }
 
    function setGeneratingState(isBusy, isCodeGen = false, customStatus = "") {
@@ -1398,7 +1442,6 @@
 
    stopGenBtn.addEventListener("click", () => { if (abortController) abortController.abort(); });
 
-   // Кнопка 1: Отправить в левый чат
    sendDeepSeekBtn.addEventListener("click", async () => {
     if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
     const prompt = userPromptInput.value.trim();
@@ -1406,7 +1449,6 @@
     if ((!prompt && pendingFiles.length === 0) || !chat) return;
 
     const chatModelCfg = CHAT_MODELS[selectedChatModel] || CHAT_MODELS.dsChat;
-    const hadAttachments = pendingFiles.length > 0;
     const userDisplayText = prompt || `Проанализируй прикреплённые материалы (${pendingFiles.map(f => f.name).join(", ")}).`;
 
     userPromptInput.value = "";
@@ -1416,7 +1458,6 @@
     try {
      const attData = await consumeAndPrepareAttachments(chat, chatModelCfg.supportsImages, abortController.signal);
 
-     // Сохраняем извлечённый текст файлов прямо в сообщение истории, чтобы его можно было безопасно удалить из панели вложений
      const userMsgObj = {
       role: "user",
       authorLabel: "Вы",
@@ -1427,24 +1468,21 @@
      };
      chat.messages.push(userMsgObj);
 
-     const replyMsg = { role: chatModelCfg.cssRole, authorLabel: chatModelCfg.label, thinking: "", text: "" };
+     const replyMsg = { role: chatModelCfg.cssRole, authorLabel: chatModelCfg.label, text: "" };
      chat.messages.push(replyMsg);
      renderMessages(chat.messages);
 
-     // Стабильный системный промпт в начале контекста для максимального кэширования префикса на сервере
      const combinedSystem = globalRules.trim()
       ? `${SYSTEM_ROLE_CHAT}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}`
       : SYSTEM_ROLE_CHAT;
 
      const historyForApi = buildSharedConversationHistory(chat.messages.slice(0, -1));
 
-     // Прикрепляем живые картинки только к текущему последнему ходу
      if (attData.imagePartsForCurrentTurn.length > 0 && historyForApi.length > 0) {
       const lastTurn = historyForApi[historyForApi.length - 1];
       lastTurn.content = [{ type: "text", text: lastTurn.content }, ...attData.imagePartsForCurrentTurn];
      }
 
-     // Правка 4: Передаём актуальный код из правого окна ТОЛЬКО если он изменился с последней отправки или пользователь явно спросил о коде
      const currentCode = (chat.code || "").trim();
      const shouldAttachCode = currentCode.length > 0 && (
       chat.codeDirty === true ||
@@ -1466,29 +1504,22 @@
       model: chatModelCfg.id,
       maxTokens: chatModelCfg.maxTokens,
       useStreamOptions: chatModelCfg.useStreamOptions,
+      disableThinkingType: chatModelCfg.disableThinkingType,
       systemPrompt: combinedSystem,
       messagesPayload: historyForApi,
       signal: abortController.signal,
-      onThinking: (partialThink) => {
-       replyMsg.thinking = partialThink;
-       statusText.textContent = `${chatModelCfg.label} размышляет (${partialThink.length} симв.)...`;
-       const lastBubble = chatMessages.lastElementChild;
-       if (lastBubble && lastBubble.children[1]) { renderSingleMessageContent(lastBubble.children[1], replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; }
-      },
       onChunk: (partial) => {
        replyMsg.text = partial;
        const lastBubble = chatMessages.lastElementChild;
        if (lastBubble && lastBubble.children[1]) { renderSingleMessageContent(lastBubble.children[1], replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; }
       }
      });
-     replyMsg.thinking = "";
      replyMsg.text = result.text || "(Пустой ответ)";
      await recordUsage(chatModelCfg.billingKey, result.promptTokens, result.completionTokens);
      fetchProxyBalance(true);
     } catch (err) {
      const lastMsg = chat.messages[chat.messages.length - 1];
      if (lastMsg && lastMsg.role !== "user") {
-      lastMsg.thinking = "";
       if (err.name === "AbortError") { lastMsg.text = (lastMsg.text || "") + "\n[Остановлено пользователем]"; showToast("Генерация остановлена."); }
       else lastMsg.text = `Ошибка (${chatModelCfg.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
      }
@@ -1500,7 +1531,6 @@
     }
    });
 
-   // Кнопка 2: Написать код (правое окно)
    runClaudeBtn.addEventListener("click", async () => {
     if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
     const prompt = userPromptInput.value.trim();
@@ -1544,7 +1574,6 @@
      const baseCoderSystem = isPatchMode ? SYSTEM_ROLE_CODER_PATCH : SYSTEM_ROLE_CODER_NEW;
      const combinedSystem = globalRules.trim() ? `${baseCoderSystem}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : baseCoderSystem;
 
-     // Стабильный префикс истории чата для кэширования
      const conversation = buildSharedConversationHistory(chat.messages.slice(0, -1));
 
      if (attData.imagePartsForCurrentTurn.length > 0 && conversation.length > 0) {
@@ -1554,9 +1583,9 @@
 
      let taskInstruction = "";
      if (isPatchMode) {
-      taskInstruction = `Текущий код в окне редактора:\n${nppTextarea.value}\n\nВыдай ТОЛЬКО точечные блоки замен <<<SEARCH ... === ... >>> для внесения правок по задаче. Не переписывай весь файл!`;
+      taskInstruction = `Текущий код в окне редактора:\n${nppTextarea.value}\n\nВыдай ТОЛЬКО точечные блоки замен <<<SEARCH ... === ... >>> для внесения правок по задаче. Не переписывай весь файл и не разбивай его на отдельные файлы!`;
      } else {
-      taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче без сокращений.";
+      taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче в одном едином файле без сокращений.";
      }
      if (prompt) taskInstruction += `\nУказание пользователя: ${prompt}`;
 
@@ -1578,13 +1607,12 @@
        model: modelConfig.id,
        maxTokens: modelConfig.maxTokens,
        useStreamOptions: modelConfig.useStreamOptions,
+       disableThinkingType: modelConfig.disableThinkingType,
        systemPrompt: combinedSystem,
        messagesPayload: conversation,
        signal: abortController.signal,
-       onThinking: (partialThink) => { statusText.textContent = `${modelConfig.label} продумывает решение (${partialThink.length} симв.)...`; },
        onChunk: (partialChunk) => {
         const currentStream = partIdx === 0 ? partialChunk : mergeCodeParts(prefixBeforePart, partialChunk);
-        // В режиме нового файла стримим прямо в окно кода, если ответ не похож на обычный вопрос
         if (!isPatchMode && isResponseActualCodeOrPatch(currentStream, false)) {
          nppTextarea.value = stripMarkdownFences(currentStream);
          updateEditorVisuals();
@@ -1610,7 +1638,6 @@
      await recordUsage(modelKey, totalInTokens, totalOutTokens);
      fetchProxyBalance(true);
 
-     // Правка 3: Если модель задала уточняющий вопрос или прислала обычный текст вместо кода/патча — отправляем в левый чат и НЕ трогаем правое окно
      if (!isResponseActualCodeOrPatch(rawModelOutput, isPatchMode)) {
       if (isPatchMode) {
        nppTextarea.value = existingCode;
@@ -1619,7 +1646,6 @@
       }
       updateEditorVisuals();
 
-      // Заменяем системный лог на полноценное сообщение от модели в левом чате
       const logIdx = chat.messages.indexOf(logMsg);
       const chatReplyObj = {
        role: modelKey === "claude" ? "claudeChat" : "deepseekPro",
@@ -1630,7 +1656,6 @@
       else chat.messages.push(chatReplyObj);
       showToast(`${modelConfig.label} задал вопрос в чате — код справа не затронут.`);
      } else if (isPatchMode) {
-      // Правка 2: Применяем точечные блоки замен к коду в правом окне
       const patchRes = applySearchReplaceBlocks(nppTextarea.value, rawModelOutput);
       if (patchRes.appliedCount > 0) {
        nppTextarea.value = patchRes.updatedCode;
@@ -1645,7 +1670,6 @@
        logMsg.text = `${modelConfig.label} не смог применить замену: фрагмент не совпал с текущим кодом. Попробуйте уточнить задачу.`;
       }
      } else {
-      // Новый файл написан с нуля
       const finalCode = stripMarkdownFences(rawModelOutput);
       nppTextarea.value = finalCode;
       chat.code = finalCode;
