@@ -341,12 +341,14 @@
 
    const SYSTEM_ROLE_CODER_NEW =
     "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОДЕЯТЕЛЬНОСТЬ: создавай ТОЛЬКО те функции, элементы интерфейса и поведение, о которых прямо попросил пользователь или которые были согласованы в последнем плане в чате. Категорически запрещено по своей инициативе добавлять лишние кнопки, менять стиль/цвета или оставлять неиспользуемые функции («мёртвый» код). " +
     "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: всегда собирай весь проект в ОДИН единый самодостаточный файл (для веб-страницы — единый HTML со встроенными CSS и JS). Категорически запрещено самовольно делить код на отдельные файлы или создавать заглушки вида '// остальной код здесь'. Разбивка на несколько файлов допускается ТОЛЬКО после прямого приказа пользователя в последнем сообщении. " +
     "Выдавай ТОЛЬКО полный, чистый, рабочий код с нуля без сокращений и пояснений. " +
     "Если задача неясна или не хватает данных — НЕ пиши код и не стирай окно, а задай короткий уточняющий вопрос обычным текстом.";
 
    const SYSTEM_ROLE_CODER_PATCH =
     "Ты — ведущий разработчик в лаборатории кода КодМастер. В правом окне уже есть готовый код. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОДЕЯТЕЛЬНОСТЬ И УДАЛЕНИЕ РАБОЧЕГО КОДА: вноси ТОЛЬКО те изменения, о которых прямо попросил пользователь или которые были согласованы в последнем плане в чате. Категорически запрещено по своей инициативе менять дизайн, затрагивать несвязанные блоки, удалять существующий рабочий функционал или оставлять неиспользуемые функции («мёртвый» код). При удалении элемента полностью вычищай все его стили и обработчики. " +
     "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: категорически запрещено самовольно выносить CSS, JS или модули в отдельные файлы — все изменения вносятся только внутрь текущего единого файла. " +
     "КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО переписывать весь файл заново! Выдавай ТОЛЬКО точечные блоки замен в строгом формате:\n" +
     "<<<SEARCH\n[точный фрагмент из текущего кода]\n===\n[новый фрагмент]\n>>>\n" +
@@ -1046,24 +1048,48 @@
 
    function escapeHTML(str) { return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
-   function highlightSyntax(code) {
-    let escaped = escapeHTML(code);
-    escaped = escaped.replace(/(&lt;!--[\s\S]*?--&gt;|\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*)/g, '<span class="tok-comm">$1</span>');
-    escaped = escaped.replace(/(".*?"|'.*?'|`[\s\S]*?`)/g, '<span class="tok-str">$1</span>');
-    escaped = escaped.replace(/(&lt;\/?[a-zA-Z0-9\-]+)/g, '<span class="tok-tag">$1</span>');
-    escaped = escaped.replace(/\b(function|const|let|var|return|if|else|for|while|async|await|try|catch|def|class|import|from|print|True|False|None)\b/g, '<span class="tok-kw">$1</span>');
-    escaped = escaped.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
-
+   function highlightSearchMatches(htmlStr) {
     const query = codeSearchInput.value;
-    if (query && query.length > 0) {
-     const safeQuery = escapeHTML(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-     try {
-      const regex = new RegExp("(" + safeQuery + ")", "gi");
-      escaped = escaped.replace(/(<[^>]+>)|([^<]+)/g, (match, tag, text) => tag ? tag : text.replace(regex, '<span class="tok-search">$1</span>'));
-     } catch (e) {}
+    if (!query || query.length === 0) return htmlStr;
+    const safeQuery = escapeHTML(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    try {
+     const regex = new RegExp("(" + safeQuery + ")", "gi");
+     return htmlStr.replace(/(<[^>]+>)|([^<]+)/g, (match, tag, text) => tag ? tag : text.replace(regex, '<span class="tok-search">$1</span>'));
+    } catch (e) {
+     return htmlStr;
     }
-    if (escaped.endsWith("\n")) escaped += " ";
-    return escaped;
+   }
+
+   // Однопроходная подсветка синтаксиса без наложения регулярных выражений друг на друга
+   function highlightSyntax(code) {
+    const tokenRegex = /(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/[^\n]*|#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][a-zA-Z0-9\-]*)|(\b(?:function|const|let|var|return|if|else|for|while|async|await|try|catch|def|class|import|from|print|True|False|None)\b)|(\b\d+(?:\.\d+)?\b)/g;
+    let result = "";
+    let lastIndex = 0;
+    let match;
+
+    while ((match = tokenRegex.exec(code)) !== null) {
+     if (match.index > lastIndex) {
+      result += escapeHTML(code.slice(lastIndex, match.index));
+     }
+     const fullMatch = match[0];
+     let cls = "";
+     if (match[1]) cls = "tok-comm";
+     else if (match[2]) cls = "tok-str";
+     else if (match[3]) cls = "tok-tag";
+     else if (match[4]) cls = "tok-kw";
+     else if (match[5]) cls = "tok-num";
+
+     result += `<span class="${cls}">${escapeHTML(fullMatch)}</span>`;
+     lastIndex = tokenRegex.lastIndex;
+    }
+
+    if (lastIndex < code.length) {
+     result += escapeHTML(code.slice(lastIndex));
+    }
+
+    result = highlightSearchMatches(result);
+    if (result.endsWith("\n")) result += " ";
+    return result;
    }
 
    function updateEditorVisuals() {
@@ -1240,7 +1266,7 @@
      const searchStr = match[1];
      const replaceStr = match[2];
      if (searchStr.length > 0 && updatedCode.includes(searchStr)) {
-      updatedCode = updatedCode.replace(searchStr, replaceStr);
+      updatedCode = updatedCode.replace(searchStr, () => replaceStr);
       appliedCount++;
      } else {
       failedCount++;
@@ -1591,9 +1617,9 @@
 
      let taskInstruction = "";
      if (isPatchMode) {
-      taskInstruction = `Текущий код в окне редактора:\n${nppTextarea.value}\n\nВыдай ТОЛЬКО точечные блоки замен <<<SEARCH ... === ... >>> для внесения правок по задаче. Не переписывай весь файл и не разбивай его на отдельные файлы!`;
+      taskInstruction = `Текущий код в окне редактора:\n${nppTextarea.value}\n\nВыдай ТОЛЬКО точечные блоки замен <<<SEARCH ... === ... >>> для внесения строго согласованных правок. Не переписывай весь файл, не добавляй ничего самовольно и не разбивай код на отдельные файлы!`;
      } else {
-      taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче в одном едином файле без сокращений.";
+      taskInstruction = "Сформируй полный рабочий код по обсуждённой задаче в одном едином файле без сокращений и без самовольных добавлений.";
      }
      if (prompt) taskInstruction += `\nУказание пользователя: ${prompt}`;
 
