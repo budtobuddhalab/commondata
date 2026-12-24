@@ -22,7 +22,8 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 .msg-author-row { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
 .msg-author-badge { font-size: 12px; font-weight: 600; color: #5f6368; background: #f1f3f4; padding: 2px 10px; border-radius: 999px; letter-spacing: 0; }
 .msg-author-badge.is-claude { background: #f3e8ff; color: #6b21a8; }
-.msg-author-badge.is-dspro { background: #e0f2fe; color: #0369a1; }
+.msg-author-badge.is-qwen { background: #fef3c7; color: #92400e; }
+.msg-author-badge.is-kimi { background: #e0f2fe; color: #0369a1; }
 .rich-text { font-size: 16px; line-height: 1.6; letter-spacing: -0.01em; color: #1f1f1f; }
 .rich-text h3 { font-size: 17px; font-weight: 600; color: #111827; margin: 12px 0 6px 0; letter-spacing: -0.015em; }
 .rich-text h3:first-child { margin-top: 0; }
@@ -160,10 +161,9 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <section class="chat-column">
 <div class="chat-top-bar">
 <span class="chat-top-title">Чат</span>
-<div class="segmented-switch" title="Выбор нейросети для диалога и проверки кода">
-<button class="seg-btn active" id="chatModelDsBtn">DeepSeek</button>
-<button class="seg-btn" id="chatModelDsProBtn">DeepSeek V4 Pro</button>
-<button class="seg-btn" id="chatModelClaudeBtn">Claude</button>
+<div class="segmented-switch">
+<button class="seg-btn active" id="chatModelDsBtn" title="Быстрый и дешёвый помощник для простых вопросов, планов и проверки кода (~0,30 ₽)">DeepSeek</button>
+<button class="seg-btn" id="chatModelHaikuBtn" title="Умный и тактичный собеседник для проектирования станков контента и сложных тем (~0,40 ₽)">Claude Haiku 5.5</button>
 </div>
 </div>
 <div class="chat-messages" id="chatMessages"></div>
@@ -201,7 +201,11 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <div class="editor-toolbar">
 <div class="toolbar-group">
 <div class="canvas-spinner-wrap" id="canvasSpinner" title="Индикатор работы редактора кода"><div class="canvas-spinner-ring"></div><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M16 14l.7 1.5L18.2 16l-1.5.7L16 18.2l-.7-1.5L13.8 16l1.5-.7z" fill="currentColor" stroke="none"></path></svg></div>
-<div class="segmented-switch" title="Выбор нейросети для написания кода"><button class="seg-btn active" id="modelClaudeBtn">Claude</button><button class="seg-btn" id="modelDeepSeekProBtn">DeepSeek V4 Pro</button></div>
+<div class="segmented-switch">
+<button class="seg-btn active" id="modelClaudeBtn" title="Тяжёлая артиллерия: сложные многошаговые задачи и большие файлы 3000+ строк (~20–30 ₽)">Claude</button>
+<button class="seg-btn" id="modelQwenBtn" title="Быстрые и дешёвые точечные правки в готовом коде (~4–5 ₽)">Qwen3 Coder</button>
+<button class="seg-btn" id="modelKimiBtn" title="Написание больших сложных скриптов и модулей станков с нуля (~11–13 ₽)">Kimi K2.7</button>
+</div>
 <div class="segmented-switch"><button class="seg-btn active" id="modeCodeBtn">Код</button><button class="seg-btn" id="modePreviewBtn">Предпросмотр</button></div>
 </div>
 <div class="toolbar-group">
@@ -224,8 +228,10 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <span id="statusText">Готово.</span>
 <div class="billing-bar">
 <span class="stat-chip" id="lastActionStat">Последнее: <strong>0 ед. (0,00 ₽)</strong></span>
-<span class="stat-chip" id="totalDsChatStat">DeepSeek чат: <strong>0,00 ₽</strong></span>
-<span class="stat-chip" id="totalDsProStat">DeepSeek V4 Pro: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalDsChatStat">DeepSeek: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalHaikuStat">Haiku 5.5: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalQwenStat">Qwen3: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalKimiStat">Kimi 2.7: <strong>0,00 ₽</strong></span>
 <span class="stat-chip" id="totalClaudeStat">Claude: <strong>0,00 ₽</strong></span>
 <button class="mini-icon-btn" id="resetStatsBtn" title="Обнулить накопительные счётчики">↺</button>
 <span class="stat-chip balance-chip" id="balanceStat">Остаток: <strong id="balanceValue">—</strong><button class="mini-icon-btn" id="refreshBalanceBtn" title="Обновить остаток ProxyAPI">↻</button></span>
@@ -247,23 +253,25 @@ const FIRST_BYTE_TIMEOUT_MS = 60000;
 const MAX_HISTORY_TAIL = 12;
 const CHAT_MODELS = {
 dsChat: { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek", billingKey: "dsChat", cssRole: "deepseek", supportsImages: true, useStreamOptions: true, maxTokens: 2048, thinkingMode: "disabled" },
-deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", billingKey: "deepseekPro", cssRole: "deepseekPro", supportsImages: false, useStreamOptions: true, maxTokens: 4096, thinkingMode: "disabled" },
-claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", billingKey: "claude", cssRole: "claudeChat", supportsImages: true, useStreamOptions: false, maxTokens: 4096, thinkingMode: "claude_low" }
+haiku: { id: "anthropic/claude-haiku-5-5", label: "Claude Haiku 5.5", billingKey: "haiku", cssRole: "haikuChat", supportsImages: true, useStreamOptions: false, maxTokens: 3072, thinkingMode: "claude_low" }
 };
 const MODEL_PRICES = {
-dsChat: { inputPerM: 26, outputPerM: 100, label: "DeepSeek чат" },
-claude: { inputPerM: 500, outputPerM: 2500, label: "Claude" },
-deepseekPro: { inputPerM: 220, outputPerM: 440, label: "DeepSeek V4 Pro" }
+dsChat: { inputPerM: 26, outputPerM: 100, label: "DeepSeek" },
+haiku: { inputPerM: 30, outputPerM: 150, label: "Claude Haiku 5.5" },
+qwen: { inputPerM: 62.11, outputPerM: 210.53, label: "Qwen3 Coder" },
+kimi: { inputPerM: 165, outputPerM: 675, label: "Kimi K2.7" },
+claude: { inputPerM: 500, outputPerM: 2500, label: "Claude" }
 };
 const CODE_MODELS = {
-claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", supportsImages: true, useStreamOptions: false, maxTokens: 64000, thinkingMode: "medium" },
-deepseekPro: { id: "deepseek/deepseek-v4-pro", label: "DeepSeek V4 Pro", supportsImages: false, useStreamOptions: true, maxTokens: 128000, thinkingMode: "medium" }
+claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", cssRole: "claudeChat", supportsImages: true, useStreamOptions: false, maxTokens: 64000, thinkingMode: "medium" },
+qwen: { id: "qwen/qwen3-coder", label: "Qwen3 Coder", cssRole: "qwenChat", supportsImages: false, useStreamOptions: true, maxTokens: 65536, thinkingMode: "none" },
+kimi: { id: "moonshotai/kimi-k2.7-code", label: "Kimi K2.7", cssRole: "kimiChat", supportsImages: true, useStreamOptions: true, maxTokens: 65536, thinkingMode: "medium" }
 };
 const SYSTEM_ROLE_CHAT =
 "Ты — ассистент в веб-приложении КодМастер. " +
-"ФОРМАТ ОТВЕТА ПО УМОЛЧАНИЮ: отвечай тезисно, сжато, по делу и простым человеческим языком (5–7 коротких пунктов без воды и вступлений). Развёрнутый, подробный ответ давай ТОЛЬКО когда пользователь прямо просит об этом («подробно», «распиши детально», «объясни целиком»). " +
-"ОФОРМЛЕНИЕ ТЕКСТА: выделяй жирным (**ключевая мысль**) главные выводы и суть каждого пункта, чтобы ответ легко сканировался глазами. " +
-"ЗАПРЕТ НА КОМПЬЮТЕРНЫЙ ЖАРГОН: объясняй суть так, будто говоришь с заказчиком-непрограммистом. Категорически запрещено писать в чате названия функций, переменных, куски кода и технические термины — описывай всё обычными понятными словами. " +
+"ФОРМАТ ОТВЕТА ПО УМОЛЧАНИЮ: начинай сразу с главного вывода (без вступлений и оправданий), отвечай тезисно, сжато, по делу и простым человеческим языком (5–7 коротких пунктов без воды). Развёрнутый, подробный ответ давай ТОЛЬКО когда пользователь прямо просит об этом («подробно», «распиши детально», «объясни целиком»). " +
+"ОФОРМЛЕНИЕ ТЕКСТА И СПИСКОВ: выделяй жирным (**ключевая мысль**) главные выводы и суть каждого пункта, чтобы ответ легко сканировался глазами. В списках НИКОГДА не используй маркеры-точки (•) — используй только нумерацию (1., 2., 3.) или дефисы (-). В конце ответа предлагай 1–2 конкретных следующих шага на выбор. " +
+"ЗАПРЕТ НА КОМПЬЮТЕРНЫЙ ЖАРГОН: объясняй суть так, будто говоришь с заказчиком-непрограммистом, при необходимости опирайся на понятные бытовые сравнения. Категорически запрещено писать в чате названия функций, переменных, куски кода и технические термины — описывай всё обычными понятными словами. " +
 "ТОЛЬКО ПО СУТИ: не придумывай надуманные придирки, косметику и «теоретические риски», если о них не спрашивали. При разборе ошибок называй ТОЛЬКО реальные критические сбои по схеме «Проблема — Исправлю так: ...». " +
 "НИКОГДА не спрашивай пользователя «Мы делаем правки в Notepad++ или в холсте?» и не упоминай внешние редакторы — код редактируется в правом окне этого сайта. " +
 "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы, если пользователь прямо не попросил об этом. Не выводи в чат длинный код целиком.";
@@ -288,18 +296,18 @@ const DB_NAME = "KodMasterDB", DB_VERSION = 1, STORE_CHATS = "chats", STORE_SETT
 let db = null, chats = [], activeChatId = null, globalRules = "", apiKey = "", currentMode = "code";
 let selectedChatModel = "dsChat", selectedCodeModel = "claude", abortController = null;
 let renameTargetId = null, deleteTargetId = null, searchMatches = [], currentMatchIdx = -1, pendingFiles = [];
-let usageStats = { dsChat: { tokens: 0, rub: 0 }, deepseekPro: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
+let usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 const apiKeyInput = document.getElementById("apiKeyInput"), saveKeyBtn = document.getElementById("saveKeyBtn"), openRulesBtn = document.getElementById("openRulesBtn"), newChatBtn = document.getElementById("newChatBtn");
 const tabsList = document.getElementById("tabsList"), chatMessages = document.getElementById("chatMessages"), attachedFilesBar = document.getElementById("attachedFilesBar"), fileUploadInput = document.getElementById("fileUploadInput"), attachFileBtn = document.getElementById("attachFileBtn");
 const userPromptInput = document.getElementById("userPromptInput"), sendDeepSeekBtn = document.getElementById("sendDeepSeekBtn"), runClaudeBtn = document.getElementById("runClaudeBtn"), stopGenBtn = document.getElementById("stopGenBtn");
-const chatModelDsBtn = document.getElementById("chatModelDsBtn"), chatModelDsProBtn = document.getElementById("chatModelDsProBtn"), chatModelClaudeBtn = document.getElementById("chatModelClaudeBtn");
-const canvasSpinner = document.getElementById("canvasSpinner"), modelClaudeBtn = document.getElementById("modelClaudeBtn"), modelDeepSeekProBtn = document.getElementById("modelDeepSeekProBtn");
+const chatModelDsBtn = document.getElementById("chatModelDsBtn"), chatModelHaikuBtn = document.getElementById("chatModelHaikuBtn");
+const canvasSpinner = document.getElementById("canvasSpinner"), modelClaudeBtn = document.getElementById("modelClaudeBtn"), modelQwenBtn = document.getElementById("modelQwenBtn"), modelKimiBtn = document.getElementById("modelKimiBtn");
 const modeCodeBtn = document.getElementById("modeCodeBtn"), modePreviewBtn = document.getElementById("modePreviewBtn"), searchBox = document.getElementById("searchBox"), codeSearchInput = document.getElementById("codeSearchInput");
 const searchCount = document.getElementById("searchCount"), searchPrevBtn = document.getElementById("searchPrevBtn"), searchNextBtn = document.getElementById("searchNextBtn"), copyCodeBtn = document.getElementById("copyCodeBtn"), clearCodeBtn = document.getElementById("clearCodeBtn");
 const nppContainer = document.getElementById("nppContainer"), nppGutter = document.getElementById("nppGutter"), nppHighlight = document.getElementById("nppHighlight"), nppTextarea = document.getElementById("nppTextarea");
 const previewContainer = document.getElementById("previewContainer"), pythonBanner = document.getElementById("pythonBanner"), previewIframe = document.getElementById("previewIframe"), pythonReadonlyView = document.getElementById("pythonReadonlyView");
 const statusText = document.getElementById("statusText"), codeStats = document.getElementById("codeStats"), toastEl = document.getElementById("toast");
-const lastActionStat = document.getElementById("lastActionStat"), totalDsChatStat = document.getElementById("totalDsChatStat"), totalDsProStat = document.getElementById("totalDsProStat"), totalClaudeStat = document.getElementById("totalClaudeStat");
+const lastActionStat = document.getElementById("lastActionStat"), totalDsChatStat = document.getElementById("totalDsChatStat"), totalHaikuStat = document.getElementById("totalHaikuStat"), totalQwenStat = document.getElementById("totalQwenStat"), totalKimiStat = document.getElementById("totalKimiStat"), totalClaudeStat = document.getElementById("totalClaudeStat");
 const resetStatsBtn = document.getElementById("resetStatsBtn"), balanceValue = document.getElementById("balanceValue"), refreshBalanceBtn = document.getElementById("refreshBalanceBtn");
 const rulesModal = document.getElementById("rulesModal"), globalRulesTextarea = document.getElementById("globalRulesTextarea"), renameModal = document.getElementById("renameModal"), renameInput = document.getElementById("renameInput");
 const deleteModal = document.getElementById("deleteModal"), deleteChatName = document.getElementById("deleteChatName"), imagePreviewModal = document.getElementById("imagePreviewModal"), imagePreviewTitle = document.getElementById("imagePreviewTitle"), imagePreviewFull = document.getElementById("imagePreviewFull");
@@ -312,13 +320,15 @@ function formatInt(val) { return Math.round(val).toLocaleString("ru-RU"); }
 function updateBillingUI() {
 const last = usageStats.lastAction;
 lastActionStat.innerHTML = (last && last.tokens > 0) ? `Последнее (${last.modelLabel}): <strong>${formatInt(last.tokens)} ед. (${formatRub(last.rub)})</strong>` : `Последнее: <strong>0 ед. (0,00 ₽)</strong>`;
-totalDsChatStat.innerHTML = `DeepSeek чат: <strong>${formatRub(usageStats.dsChat.rub)}</strong>`;
-totalDsProStat.innerHTML = `DeepSeek V4 Pro: <strong>${formatRub(usageStats.deepseekPro.rub)}</strong>`;
+totalDsChatStat.innerHTML = `DeepSeek: <strong>${formatRub(usageStats.dsChat.rub)}</strong>`;
+totalHaikuStat.innerHTML = `Haiku 5.5: <strong>${formatRub(usageStats.haiku.rub)}</strong>`;
+totalQwenStat.innerHTML = `Qwen3: <strong>${formatRub(usageStats.qwen.rub)}</strong>`;
+totalKimiStat.innerHTML = `Kimi 2.7: <strong>${formatRub(usageStats.kimi.rub)}</strong>`;
 totalClaudeStat.innerHTML = `Claude: <strong>${formatRub(usageStats.claude.rub)}</strong>`;
 }
 async function recordUsage(modelKey, promptTokens, completionTokens) {
 const priceInfo = MODEL_PRICES[modelKey];
-if (!priceInfo) return;
+if (!priceInfo || !usageStats[modelKey]) return;
 const totalTokens = promptTokens + completionTokens;
 const costRub = (promptTokens / 1000000) * priceInfo.inputPerM + (completionTokens / 1000000) * priceInfo.outputPerM;
 usageStats[modelKey].tokens += totalTokens;
@@ -344,7 +354,7 @@ else balanceValue.textContent = "—";
 }
 refreshBalanceBtn.addEventListener("click", () => fetchProxyBalance(false));
 resetStatsBtn.addEventListener("click", async () => {
-usageStats = { dsChat: { tokens: 0, rub: 0 }, deepseekPro: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
+usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 updateBillingUI();
 await dbSaveSetting("usageStats", usageStats);
 showToast("Счётчики расходов обнулены.");
@@ -371,28 +381,29 @@ async function selectChatModel(modelKey) {
 if (!CHAT_MODELS[modelKey]) return;
 selectedChatModel = modelKey;
 chatModelDsBtn.classList.toggle("active", modelKey === "dsChat");
-chatModelDsProBtn.classList.toggle("active", modelKey === "deepseekPro");
-chatModelClaudeBtn.classList.toggle("active", modelKey === "claude");
+chatModelHaikuBtn.classList.toggle("active", modelKey === "haiku");
 await dbSaveSetting("selectedChatModel", selectedChatModel);
 }
 chatModelDsBtn.addEventListener("click", () => selectChatModel("dsChat"));
-chatModelDsProBtn.addEventListener("click", () => selectChatModel("deepseekPro"));
-chatModelClaudeBtn.addEventListener("click", () => selectChatModel("claude"));
+chatModelHaikuBtn.addEventListener("click", () => selectChatModel("haiku"));
 async function selectCodeModel(modelKey) {
+if (!CODE_MODELS[modelKey]) return;
 selectedCodeModel = modelKey;
 modelClaudeBtn.classList.toggle("active", modelKey === "claude");
-modelDeepSeekProBtn.classList.toggle("active", modelKey !== "claude");
+modelQwenBtn.classList.toggle("active", modelKey === "qwen");
+modelKimiBtn.classList.toggle("active", modelKey === "kimi");
 await dbSaveSetting("selectedCodeModel", selectedCodeModel);
 }
 modelClaudeBtn.addEventListener("click", () => selectCodeModel("claude"));
-modelDeepSeekProBtn.addEventListener("click", () => selectCodeModel("deepseekPro"));
+modelQwenBtn.addEventListener("click", () => selectCodeModel("qwen"));
+modelKimiBtn.addEventListener("click", () => selectCodeModel("kimi"));
 async function createNewChat(customTitle) {
 const idx = chats.length + 1;
 const chat = {
 id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
 title: customTitle || ("Проект №" + idx),
 createdAt: Date.now(),
-messages: [{ role: "deepseek", authorLabel: "DeepSeek", text: "Привет! Опиши задачу, вставь скриншот (`Ctrl+V`) или прикрепи файлы через `+`. Все три модели вверху видят общую переписку и код справа." }],
+messages: [{ role: "deepseek", authorLabel: "DeepSeek", text: "Привет! Опиши задачу, вставь скриншот (`Ctrl+V`) или прикрепи файлы через `+`. Все модели видят общую переписку и код справа." }],
 attachments: [], code: "", codeDirty: false, lastSentCode: ""
 };
 chats.push(chat);
@@ -442,7 +453,9 @@ function getMessageAuthorTitle(m) {
 if (m.authorLabel) return m.authorLabel;
 if (m.role === "user") return "Вы";
 if (m.role === "deepseek") return "DeepSeek";
-if (m.role === "deepseekPro") return "DeepSeek V4 Pro";
+if (m.role === "haikuChat") return "Claude Haiku 5.5";
+if (m.role === "qwenChat") return "Qwen3 Coder";
+if (m.role === "kimiChat") return "Kimi K2.7";
 if (m.role === "claudeChat") return "Claude";
 return "Редактор кода";
 }
@@ -501,8 +514,9 @@ const authorRow = document.createElement("div");
 authorRow.className = "msg-author-row";
 const badge = document.createElement("span");
 badge.className = "msg-author-badge";
-if (m.role === "claudeChat") badge.classList.add("is-claude");
-if (m.role === "deepseekPro") badge.classList.add("is-dspro");
+if (m.role === "claudeChat" || m.role === "haikuChat") badge.classList.add("is-claude");
+if (m.role === "qwenChat") badge.classList.add("is-qwen");
+if (m.role === "kimiChat") badge.classList.add("is-kimi");
 badge.textContent = getMessageAuthorTitle(m);
 authorRow.appendChild(badge);
 div.appendChild(authorRow);
@@ -527,7 +541,7 @@ chatMessages.appendChild(div);
 chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 function buildSharedConversationHistory(messagesSlice) {
-const chatRoles = ["user", "deepseek", "deepseekPro", "claudeChat"];
+const chatRoles = ["user", "deepseek", "haikuChat", "qwenChat", "kimiChat", "claudeChat"];
 const relevant = messagesSlice.filter(m => chatRoles.includes(m.role));
 let selectedMessages = relevant;
 if (relevant.length > MAX_HISTORY_TAIL + 1) {
@@ -765,7 +779,6 @@ else failedCount++;
 }
 return { updatedCode, appliedCount, failedCount };
 }
-// Локальная проверка синтаксиса встроенных JavaScript-блоков в HTML (ловит дубли const/let и обрывы)
 function validateGeneratedJavaScript(code) {
 if (!code || isPythonCode(code)) return { ok: true };
 const scriptRegex = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
@@ -774,11 +787,7 @@ while ((match = scriptRegex.exec(code)) !== null) {
 blockIdx++;
 const jsBody = match[1];
 if (!jsBody || !jsBody.trim()) continue;
-try {
-new Function(jsBody);
-} catch (err) {
-return { ok: false, error: `Скрипт #${blockIdx}: ${err.message}` };
-}
+try { new Function(jsBody); } catch (err) { return { ok: false, error: `Скрипт #${blockIdx}: ${err.message}` }; }
 }
 return { ok: true };
 }
@@ -787,6 +796,10 @@ const clean = stripMarkdownFences(rawText).trim();
 if (!clean) return false;
 if (isPatchMode) return clean.includes("<<<SEARCH") && clean.includes("===") && clean.includes(">>>");
 return /<!DOCTYPE html|<html|<head|<body|<script|<style|\b(function|const|let|var|def|class|import|from|#include)\b|[{};]\s*$/m.test(clean);
+}
+function looksLikeBrokenPatchBlock(rawText) {
+const clean = stripMarkdownFences(rawText).trim();
+return clean.includes("<<<SEARCH") || clean.includes(">>>") || /^===\s*$/m.test(clean);
 }
 function userExplicitlyAsksAboutCode(promptText) {
 return promptText ? /(код|ошибк|баг|поправ|исправ|проверь|строк|функци|скрипт|верстк|вёрстк|стил|кнопк|окн|справа|html|css|js|python|py)/i.test(promptText) : false;
@@ -980,10 +993,15 @@ await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
 nppTextarea.value = originalFullCode;
 updateEditorVisuals();
+if (isPatchMode && looksLikeBrokenPatchBlock(rawModelOutput)) {
+logMsg.text = `${modelConfig.label} оборвал блок замены и не дописал его до конца — исходный код справа сохранён. Нажмите «Написать код» ещё раз или выберите Claude.`;
+showToast("Модель не дописала блок замены — код справа не затронут.");
+} else {
 const logIdx = chat.messages.indexOf(logMsg);
-const chatReplyObj = { role: modelKey === "claude" ? "claudeChat" : "deepseekPro", authorLabel: modelConfig.label, text: rawModelOutput.trim() || "Уточните, пожалуйста, детали задачи." };
+const chatReplyObj = { role: modelConfig.cssRole, authorLabel: modelConfig.label, text: rawModelOutput.trim() || "Уточните, пожалуйста, детали задачи." };
 if (logIdx !== -1) chat.messages.splice(logIdx, 1, chatReplyObj); else chat.messages.push(chatReplyObj);
 showToast(`${modelConfig.label} задал вопрос в чате — код справа не затронут.`);
+}
 } else if (isPatchMode) {
 let patchRes = applySearchReplaceBlocks(originalFullCode, rawModelOutput);
 if (patchRes.appliedCount === 0) {
@@ -1093,7 +1111,10 @@ await initDB();
 apiKey = await dbGetSetting("proxyApiKey");
 if (apiKey) { apiKeyInput.value = apiKey; fetchProxyBalance(true); }
 const savedStats = await dbGetSetting("usageStats");
-if (savedStats && typeof savedStats === "object") usageStats = { ...usageStats, ...savedStats };
+if (savedStats && typeof savedStats === "object") {
+usageStats = { ...usageStats, ...savedStats };
+["dsChat", "haiku", "qwen", "kimi", "claude"].forEach(k => { if (!usageStats[k] || typeof usageStats[k] !== "object") usageStats[k] = { tokens: 0, rub: 0 }; });
+}
 updateBillingUI();
 globalRules = await dbGetSetting("globalRules");
 const savedChatModel = await dbGetSetting("selectedChatModel");
