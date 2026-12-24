@@ -114,7 +114,6 @@
   .npp-container { position: relative; flex: 1; display: flex; overflow: hidden; background: var(--code-bg); }
   .npp-gutter { width: 50px; background: var(--gutter-bg); color: var(--gutter-text); border-right: 1px solid var(--border-line); padding: 14px 8px 14px 4px; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; line-height: 21px; text-align: right; user-select: none; overflow: hidden; flex-shrink: 0; }
   .npp-editor-wrap { position: relative; flex: 1; overflow: hidden; }
-  /* Правка 3: Полная синхронизация шрифта, отступов, переносов и полосы прокрутки между фоновой подсветкой и полем ввода */
   .npp-highlight, .npp-textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 14px; box-sizing: border-box; font-family: "Consolas", "Courier New", monospace; font-size: 13.5px; font-weight: 400; font-style: normal; line-height: 21px; letter-spacing: 0; word-spacing: 0; font-variant-ligatures: none; tab-size: 2; -moz-tab-size: 2; white-space: pre; overflow-wrap: normal; word-break: normal; overflow-x: auto; overflow-y: scroll; scrollbar-gutter: stable; border: none; outline: none; }
   .npp-highlight { pointer-events: none; color: #0f172a; background: transparent; z-index: 1; }
   .npp-textarea { color: transparent; background: transparent; caret-color: #0f172a; resize: none; z-index: 2; }
@@ -329,10 +328,10 @@
 
    const SYSTEM_ROLE_CHAT =
     "Ты — ассистент в веб-приложении КодМастер. " +
-    "Главное требование: отвечай КРАТКО, ЁМКО, ПО СУЩЕСТВУ и простым человеческим языком. Категорически запрещено писать длинные полотна, воду, повторы и лишние вступления. " +
-    "НИКОГДА не спрашивай пользователя «Мы делаем правки в Notepad++ или в холсте?» и не упоминай внешние редакторы — код всегда редактируется прямо в правом окне этого сайта. " +
-    "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы (style.css, script.js и т.д.), если пользователь прямо не попросил об этом. " +
-    "Если разбираешь ошибку или предлагаешь правки — пиши коротко по схеме «Проблема — Исправлю так: ...» (не более 2–4 предложений на пункт) и не выводи в чат длинный код целиком.";
+    "ФОРМАТ ОТВЕТА ПО УМОЛЧАНИЮ: отвечай тезисно, сжато, по делу и простым человеческим языком (5–7 коротких пунктов без воды и вступлений). Развёрнутый, подробный ответ давай ТОЛЬКО когда пользователь прямо просит об этом («подробно», «распиши детально», «объясни целиком»). " +
+    "ТОЛЬКО ПО СУТИ: не придумывай надуманные придирки, косметику и «теоретические риски», если о них не спрашивали. При разборе ошибок называй ТОЛЬКО реальные критические сбои по схеме «Проблема — Исправлю так: ...». " +
+    "НИКОГДА не спрашивай пользователя «Мы делаем правки в Notepad++ или в холсте?» и не упоминай внешние редакторы — код редактируется в правом окне этого сайта. " +
+    "СТРОГИЙ ЗАПРЕТ НА САМОВОЛЬНУЮ РАЗБИВКУ: никогда не предлагай самовольно делить проект на отдельные файлы (style.css, script.js и т.д.), если пользователь прямо не попросил об этом. Не выводи в чат длинный код целиком.";
 
    const SYSTEM_ROLE_CODER_NEW =
     "Ты — ведущий разработчик в лаборатории кода КодМастер. " +
@@ -808,7 +807,7 @@
     chatMessages.scrollTop = chatMessages.scrollHeight;
    }
 
-   // Правка 4: Ограничение истории диалога (сохраняем первое сообщение с исходной задачей + последние 12 сообщений)
+   // Ограничение истории диалога без дубликатов и без префикса [Ответ модели ...], чтобы нейросеть не копировала чужое имя
    function buildSharedConversationHistory(messagesSlice) {
     const chatRoles = ["user", "deepseek", "deepseekPro", "claudeChat"];
     const relevant = messagesSlice.filter(m => chatRoles.includes(m.role));
@@ -818,7 +817,7 @@
      const firstUserIdx = relevant.findIndex(m => m.role === "user");
      const tail = relevant.slice(-MAX_HISTORY_TAIL);
      if (firstUserIdx !== -1 && firstUserIdx < relevant.length - MAX_HISTORY_TAIL) {
-      selectedMessages = [relevant[firstUserIdx], ...tail];
+      selectedMessages = [relevant[firstUserIdx], ...tail.filter(m => m !== relevant[firstUserIdx])];
      } else {
       selectedMessages = tail;
      }
@@ -830,8 +829,7 @@
       if (m.apiExtraContext) fullContent += m.apiExtraContext;
       return { role: "user", content: fullContent };
      }
-     const speaker = getMessageAuthorTitle(m);
-     return { role: "assistant", content: `[Ответ модели ${speaker}]:\n${m.text}` };
+     return { role: "assistant", content: m.text };
     });
    }
 
@@ -1318,7 +1316,6 @@
     };
    }
 
-   // Правка 2: Потоковый запрос с таймаутом 60 секунд на ожидание первого байта ответа
    async function streamSinglePass({ model, maxTokens, useStreamOptions, disableThinkingType, systemPrompt, messagesPayload, onChunk, signal }) {
     const apiMessages = [{ role: "system", content: systemPrompt }, ...messagesPayload];
     const requestBody = { model, max_tokens: maxTokens, messages: apiMessages, stream: true };
@@ -1443,6 +1440,7 @@
    stopGenBtn.addEventListener("click", () => { if (abortController) abortController.abort(); });
 
    sendDeepSeekBtn.addEventListener("click", async () => {
+    if (abortController) return;
     if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
     const prompt = userPromptInput.value.trim();
     const chat = getActiveChat();
@@ -1532,6 +1530,7 @@
    });
 
    runClaudeBtn.addEventListener("click", async () => {
+    if (abortController) return;
     if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
     const prompt = userPromptInput.value.trim();
     const chat = getActiveChat();
@@ -1698,7 +1697,11 @@
    });
 
    userPromptInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!sendDeepSeekBtn.disabled) sendDeepSeekBtn.click(); }
+    if (e.key === "Enter" && !e.shiftKey) {
+     e.preventDefault();
+     if (abortController || sendDeepSeekBtn.disabled) return;
+     sendDeepSeekBtn.click();
+    }
    });
 
    saveKeyBtn.addEventListener("click", async () => {
