@@ -240,11 +240,9 @@
     /* Произвольный текст (стикер-заметка) на поле */
     .text-note {
       position: absolute;
-      transform: translate(-50%, -50%);
       min-width: 220px;
       min-height: 110px;
-      max-width: 420px;
-      padding: 14px 16px;
+      padding: 14px 16px 20px 16px;
       border-radius: 12px;
       background-color: var(--note-bg, rgba(217, 179, 92, 0.24));
       border: 1.5px solid var(--note-color, #c9a24b);
@@ -295,22 +293,160 @@
       opacity: 1;
     }
 
-    .inline-note-input {
-      width: 260px;
-      min-height: 100px;
-      background: var(--modal-bg);
+    .text-note-resize {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 8px 0 10px 0;
+      cursor: nwse-resize;
+      user-select: none;
+      touch-action: none;
+      z-index: 12;
+    }
+
+    .text-note-resize:hover {
       color: var(--text-main);
-      border: 1.5px solid var(--accent);
-      border-radius: 8px;
-      padding: 8px 10px;
+    }
+
+    .inline-note-input {
+      width: 100%;
+      flex: 1;
+      min-height: 76px;
+      background: transparent;
+      color: var(--text-main);
+      border: none;
+      border-radius: 6px;
+      padding: 4px 6px;
       font-size: 14px;
       line-height: 1.45;
       font-family: inherit;
-      resize: both;
+      resize: none;
+      overflow: hidden;
       outline: none;
       user-select: text;
       -webkit-user-select: text;
       display: block;
+    }
+
+    /* Прозрачный крупный текст прямо по полю (размер 20–50) */
+    #viewport.label-cursor {
+      cursor: text;
+    }
+
+    .free-label {
+      position: absolute;
+      width: max-content;
+      min-width: 48px;
+      max-width: 920px;
+      padding: 4px 8px;
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      z-index: 9;
+      touch-action: none;
+    }
+
+    .free-label:hover,
+    .free-label.selected,
+    .free-label:focus-within {
+      border-color: rgba(59, 130, 246, 0.65);
+      background: rgba(15, 23, 42, 0.28);
+      z-index: 26;
+    }
+
+    body.light-theme .free-label:hover,
+    body.light-theme .free-label.selected,
+    body.light-theme .free-label:focus-within {
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .free-label-ctrl {
+      position: absolute;
+      top: -24px;
+      right: 0;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 7px;
+      padding: 2px 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .free-label:hover .free-label-ctrl,
+    .free-label.selected .free-label-ctrl,
+    .free-label:focus-within .free-label-ctrl {
+      display: inline-flex;
+    }
+
+    .free-label-drag {
+      cursor: move;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      padding: 0 3px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .free-label-del {
+      border: none;
+      background: transparent;
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 3px;
+      line-height: 1;
+    }
+
+    .free-label-text {
+      outline: none;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 1.2em;
+      cursor: text;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .free-label-text:empty:before {
+      content: "Введите текст...";
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    #label-controls {
+      position: fixed;
+      bottom: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+      z-index: 122;
+      white-space: nowrap;
+    }
+
+    #label-controls.open {
+      display: flex;
     }
 
     /* Узлы (Папки) */
@@ -422,14 +558,15 @@
       background: var(--card-bg);
       border: 1px solid var(--panel-border);
       backdrop-filter: blur(4px);
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.35;
+      font-size: 12.5px;
+      line-height: 1.4;
       color: var(--text-main);
-      max-width: 215px;
-      min-width: 90px;
-      text-align: center;
+      max-width: 260px;
+      min-width: 120px;
+      text-align: left;
+      white-space: pre-wrap;
       word-break: break-word;
       box-shadow: 0 4px 10px rgba(0,0,0,0.12);
       cursor: text;
@@ -446,6 +583,7 @@
       font-style: italic;
       font-size: 11px;
       padding: 3px 8px;
+      text-align: center;
     }
 
     .folder-node:hover .folder-caption.is-empty,
@@ -455,18 +593,19 @@
 
     .inline-caption-input {
       margin-top: 8px;
-      width: 215px;
-      min-height: 54px;
+      width: 260px;
+      min-height: 76px;
       background: var(--modal-bg);
       color: var(--text-main);
       border: 1.5px solid var(--accent);
       border-radius: 8px;
-      padding: 6px 8px;
-      font-size: 12px;
-      line-height: 1.35;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
       font-family: inherit;
-      text-align: center;
+      text-align: left;
       resize: vertical;
+      overflow: hidden;
       outline: none;
       box-shadow: 0 6px 16px rgba(0,0,0,0.28);
       user-select: text;
@@ -865,7 +1004,11 @@
       <button class="btn" id="btn-add-text" title="Добавить произвольную текстовую заметку (стикер) на поле">
         <span>T Текст</span>
       </button>
+      <button class="btn" id="btn-add-label" title="Написать крупным текстом (20–50) прямо по полю в любом месте">
+        <span><b>Аа</b> Крупный текст</span>
+      </button>
       <button class="btn" id="btn-draw-mode" title="Рисовать маркером или обводить в любом месте">
+
         <span>🖍 Маркер</span>
       </button>
       <button class="btn" id="btn-select-mode" title="Выделить группу объектов рамкой (или зажмите Shift на поле)">
@@ -908,6 +1051,16 @@
     <button class="btn" id="btn-delete-drawing" style="padding:4px 9px; color:var(--danger);">✕ Удалить</button>
   </div>
 
+  <!-- Плавающая панель для крупного текста по полю (размер 20–50) -->
+  <div id="label-controls">
+    <span style="font-size:12px; color:var(--text-muted);">Шрифт:</span>
+    <button type="button" class="btn" id="btn-lbl-font-down" style="padding:3px 8px;" title="Уменьшить шрифт">А−</button>
+    <span id="lbl-font-val" style="font-weight:700; min-width:26px; text-align:center; font-size:12.5px;">28</span>
+    <button type="button" class="btn" id="btn-lbl-font-up" style="padding:3px 8px;" title="Увеличить шрифт">А+</button>
+    <div class="divider"></div>
+    <div id="label-swatches" style="display:flex; gap:5px;"></div>
+  </div>
+
   <!-- Плавающая панель действий для группового выделения -->
   <div id="group-selection-controls">
     <span id="group-selection-count" style="font-size:12px; font-weight:600; color:var(--text-main);">Выбрано: 0</span>
@@ -939,9 +1092,11 @@
         <path id="temp-drawing" class="drawing-stroke" d="" style="display:none; pointer-events:none;"></path>
       </svg>
       <div id="texts-layer"></div>
+      <div id="labels-layer"></div>
       <div id="nodes-layer"></div>
     </div>
   </div>
+
 
   <!-- Нижняя панель статуса и масштаба -->
   <div id="bottom-bar">
@@ -1068,16 +1223,15 @@
         rootCamera: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 },
         nodes: [],    // { id, parentId, x, y, title, desc, color, files: [{id, name, size, type, dataUrl}], camera }
         edges: [],    // { id, parentId, from, to }
-        texts: [],    // { id, parentId, x, y, text, color }
+        texts: [],    // { id, parentId, x, y, text, color, w, h }
+        labels: [],   // { id, parentId, x, y, text, fontSize, color }
         drawings: []  // { id, parentId, x, y, points: [{x, y}], color }
       };
 
-      // Стек истории действий (до MAX_HISTORY шагов)
       let undoStack = [];
       let redoStack = [];
       let pendingDragSnapshot = null;
 
-      // Взаимодействие с холстом
       let isPanning = false;
       let panStart = { x: 0, y: 0 };
       let draggingNode = null;
@@ -1085,7 +1239,6 @@
       let dragStartScreen = { x: 0, y: 0 };
       let hasMovedNode = false;
 
-      // Перетаскивание текста или рисунка маркера
       let draggingText = null;
       let draggingTextEl = null;
       let textDragOffset = { x: 0, y: 0 };
@@ -1098,17 +1251,18 @@
       let drawingDragStartScreen = { x: 0, y: 0 };
       let hasMovedDrawing = false;
 
-      // Синхронное групповое перетаскивание
       let groupDragStartWorld = { x: 0, y: 0 };
-      let groupDragOrigins = null; // { nodes: Map, texts: Map, drawings: Map }
+      let groupDragOrigins = null;
 
-      // Режим группового выделения рамкой
       let selectMode = false;
       let isMarqueeSelecting = false;
       let marqueeStartScreen = { x: 0, y: 0 };
       let marqueeAdditive = false;
 
-      // Режим рисования маркером
+      let labelMode = false;
+      let activeLabelFontSize = 28;
+      let activeLabelColor = '';
+
       let drawMode = false;
       let isDrawingStroke = false;
       let currentStrokePoints = [];
@@ -1117,27 +1271,25 @@
       let connectMode = false;
       let connectSourceId = null;
 
-      // Множественное и одиночное выделение
       let selectedNodeIds = new Set();
       let selectedTextIds = new Set();
+      let selectedLabelIds = new Set();
       let selectedDrawingIds = new Set();
 
-      // Состояние быстрого редактирования текста прямо на карте
-      let inlineEditing = null; // { nodeId, field: 'title' | 'desc' }
+      let inlineEditing = null;
       let editingTextNoteId = null;
 
-      // Модальное окно
       let editingNodeId = null;
       let pendingCoords = { x: 0, y: 0 };
       let chosenColor = COLORS[0];
       let tempModalFiles = [];
 
-      // DOM элементы
       const viewport = document.getElementById('viewport');
       const selectionMarquee = document.getElementById('selection-marquee');
       const world = document.getElementById('world');
       const nodesLayer = document.getElementById('nodes-layer');
       const textsLayer = document.getElementById('texts-layer');
+      const labelsLayer = document.getElementById('labels-layer');
       const drawingsGroup = document.getElementById('drawings-group');
       const tempDrawing = document.getElementById('temp-drawing');
       const drawingControls = document.getElementById('drawing-controls');
@@ -1145,6 +1297,9 @@
       const btnUndoDrawing = document.getElementById('btn-undo-drawing');
       const drawingUndoDivider = document.getElementById('drawing-undo-divider');
       const drawingDelDivider = document.getElementById('drawing-del-divider');
+      const labelControls = document.getElementById('label-controls');
+      const lblFontVal = document.getElementById('lbl-font-val');
+      const labelSwatches = document.getElementById('label-swatches');
       const groupSelectionControls = document.getElementById('group-selection-controls');
       const groupSelectionCount = document.getElementById('group-selection-count');
       const edgesGroup = document.getElementById('edges-group');
@@ -1152,6 +1307,7 @@
       const zoomLabel = document.getElementById('zoom-label');
       const saveStatus = document.getElementById('save-status');
       const hintText = document.getElementById('hint-text');
+      const btnAddLabel = document.getElementById('btn-add-label');
       const btnConnectMode = document.getElementById('btn-connect-mode');
       const btnDrawMode = document.getElementById('btn-draw-mode');
       const btnSelectMode = document.getElementById('btn-select-mode');
@@ -1177,32 +1333,30 @@
 
       // --- Вспомогательные функции выделения ---
       function getTotalSelectedCount() {
-        return selectedNodeIds.size + selectedTextIds.size + selectedDrawingIds.size;
+        return selectedNodeIds.size + selectedTextIds.size + selectedLabelIds.size + selectedDrawingIds.size;
       }
 
       function clearAllSelections() {
         selectedNodeIds.clear();
         selectedTextIds.clear();
+        selectedLabelIds.clear();
         selectedDrawingIds.clear();
       }
 
-      function selectSingleNode(id) {
-        clearAllSelections();
-        if (id) selectedNodeIds.add(id);
-      }
+      function selectSingleNode(id) { clearAllSelections(); if (id) selectedNodeIds.add(id); }
+      function selectSingleText(id) { clearAllSelections(); if (id) selectedTextIds.add(id); }
+      function selectSingleLabel(id) { clearAllSelections(); if (id) selectedLabelIds.add(id); }
+      function selectSingleDrawing(id) { clearAllSelections(); if (id) selectedDrawingIds.add(id); }
 
-      function selectSingleText(id) {
-        clearAllSelections();
-        if (id) selectedTextIds.add(id);
-      }
-
-      function selectSingleDrawing(id) {
-        clearAllSelections();
-        if (id) selectedDrawingIds.add(id);
+      function getSingleSelectedLabelId() {
+        if (selectedLabelIds.size === 1 && !selectedNodeIds.size && !selectedTextIds.size && !selectedDrawingIds.size) {
+          return Array.from(selectedLabelIds)[0];
+        }
+        return null;
       }
 
       function getSingleSelectedDrawingId() {
-        if (selectedDrawingIds.size === 1 && selectedNodeIds.size === 0 && selectedTextIds.size === 0) {
+        if (selectedDrawingIds.size === 1 && !selectedNodeIds.size && !selectedTextIds.size && !selectedLabelIds.size) {
           return Array.from(selectedDrawingIds)[0];
         }
         return null;
@@ -1210,70 +1364,42 @@
 
       function captureGroupDragOrigins(startWorldPos) {
         groupDragStartWorld = { x: startWorldPos.x, y: startWorldPos.y };
-        groupDragOrigins = {
-          nodes: new Map(),
-          texts: new Map(),
-          drawings: new Map()
-        };
-        selectedNodeIds.forEach(id => {
-          const n = state.nodes.find(item => item.id === id);
-          if (n) groupDragOrigins.nodes.set(id, { x: n.x, y: n.y });
-        });
-        selectedTextIds.forEach(id => {
-          const t = state.texts.find(item => item.id === id);
-          if (t) groupDragOrigins.texts.set(id, { x: t.x, y: t.y });
-        });
-        selectedDrawingIds.forEach(id => {
-          const d = state.drawings.find(item => item.id === id);
-          if (d) groupDragOrigins.drawings.set(id, { x: d.x || 0, y: d.y || 0 });
-        });
+        groupDragOrigins = { nodes: new Map(), texts: new Map(), labels: new Map(), drawings: new Map() };
+        selectedNodeIds.forEach(id => { const n = state.nodes.find(x => x.id === id); if (n) groupDragOrigins.nodes.set(id, { x: n.x, y: n.y }); });
+        selectedTextIds.forEach(id => { const t = state.texts.find(x => x.id === id); if (t) groupDragOrigins.texts.set(id, { x: t.x, y: t.y }); });
+        selectedLabelIds.forEach(id => { const l = (state.labels || []).find(x => x.id === id); if (l) groupDragOrigins.labels.set(id, { x: l.x, y: l.y }); });
+        selectedDrawingIds.forEach(id => { const d = state.drawings.find(x => x.id === id); if (d) groupDragOrigins.drawings.set(id, { x: d.x || 0, y: d.y || 0 }); });
       }
 
       function applyGroupDragDelta(dx, dy) {
         if (!groupDragOrigins) return;
         let nodesChanged = false;
-
         groupDragOrigins.nodes.forEach((orig, id) => {
-          const n = state.nodes.find(item => item.id === id);
-          if (n) {
-            n.x = orig.x + dx;
-            n.y = orig.y + dy;
-            const el = nodesLayer.querySelector(`.folder-node[data-id="${id}"]`);
-            if (el) {
-              el.style.left = `${n.x}px`;
-              el.style.top = `${n.y}px`;
-            }
-            nodesChanged = true;
-          }
+          const n = state.nodes.find(x => x.id === id);
+          if (n) { n.x = orig.x + dx; n.y = orig.y + dy; const el = nodesLayer.querySelector(`.folder-node[data-id="${id}"]`); if (el) { el.style.left = `${n.x}px`; el.style.top = `${n.y}px`; } nodesChanged = true; }
         });
-
         groupDragOrigins.texts.forEach((orig, id) => {
-          const t = state.texts.find(item => item.id === id);
-          if (t) {
-            t.x = orig.x + dx;
-            t.y = orig.y + dy;
-            const el = textsLayer.querySelector(`.text-note[data-id="${id}"]`);
-            if (el) {
-              el.style.left = `${t.x}px`;
-              el.style.top = `${t.y}px`;
-            }
-          }
+          const t = state.texts.find(x => x.id === id);
+          if (t) { t.x = orig.x + dx; t.y = orig.y + dy; const el = textsLayer.querySelector(`.text-note[data-id="${id}"]`); if (el) { el.style.left = `${t.x - (t.w || 250) / 2}px`; el.style.top = `${t.y - (t.h || 130) / 2}px`; } }
         });
-
+        groupDragOrigins.labels.forEach((orig, id) => {
+          const l = (state.labels || []).find(x => x.id === id);
+          if (l) { l.x = orig.x + dx; l.y = orig.y + dy; const el = labelsLayer.querySelector(`.free-label[data-id="${id}"]`); if (el) { el.style.left = `${l.x}px`; el.style.top = `${l.y}px`; } }
+        });
         groupDragOrigins.drawings.forEach((orig, id) => {
-          const d = state.drawings.find(item => item.id === id);
-          if (d) {
-            d.x = orig.x + dx;
-            d.y = orig.y + dy;
-            const g = drawingsGroup.querySelector(`.drawing-group[data-id="${id}"]`);
-            if (g) {
-              g.setAttribute('transform', `translate(${d.x}, ${d.y})`);
-            }
-          }
+          const d = state.drawings.find(x => x.id === id);
+          if (d) { d.x = orig.x + dx; d.y = orig.y + dy; const g = drawingsGroup.querySelector(`.drawing-group[data-id="${id}"]`); if (g) g.setAttribute('transform', `translate(${d.x}, ${d.y})`); }
         });
+        if (nodesChanged) renderEdges();
+      }
 
-        if (nodesChanged) {
-          renderEdges();
+      function updateLabelControls() {
+        const singleLblId = getSingleSelectedLabelId();
+        const show = (Boolean(singleLblId) || labelMode) && getTotalSelectedCount() <= 1;
+        labelControls.classList.toggle('open', show);
+        if (show) {
+          const curLbl = singleLblId ? (state.labels || []).find(l => l.id === singleLblId) : null;
+          lblFontVal.textContent = curLbl ? (curLbl.fontSize || 28) : activeLabelFontSize;
         }
       }
 
@@ -1281,56 +1407,36 @@
         const total = getTotalSelectedCount();
         const isGroup = total > 1 || (selectMode && total > 0);
         groupSelectionControls.classList.toggle('open', isGroup);
-        if (isGroup) {
-          groupSelectionCount.textContent = `Выбрано: ${total}`;
-        }
+        if (isGroup) groupSelectionCount.textContent = `Выбрано: ${total}`;
+        updateLabelControls();
       }
 
       document.getElementById('btn-clear-selection').addEventListener('click', () => {
-        clearAllSelections();
-        updateDrawingControls();
-        updateGroupSelectionControls();
-        renderNodes();
-        renderTexts();
-        renderDrawings();
+        clearAllSelections(); updateDrawingControls(); updateGroupSelectionControls();
+        renderNodes(); renderTexts(); renderLabels(); renderDrawings();
       });
 
       document.getElementById('btn-delete-selected-group').addEventListener('click', () => {
         const total = getTotalSelectedCount();
         if (total === 0) return;
-
         pushHistory();
-
         if (selectedNodeIds.size > 0) {
           const idsToDelete = new Set(selectedNodeIds);
           let added = true;
           while (added) {
             added = false;
-            state.nodes.forEach(n => {
-              if (n.parentId && idsToDelete.has(n.parentId) && !idsToDelete.has(n.id)) {
-                idsToDelete.add(n.id);
-                added = true;
-              }
-            });
+            state.nodes.forEach(n => { if (n.parentId && idsToDelete.has(n.parentId) && !idsToDelete.has(n.id)) { idsToDelete.add(n.id); added = true; } });
           }
           state.nodes = state.nodes.filter(n => !idsToDelete.has(n.id));
           state.edges = state.edges.filter(e => !idsToDelete.has(e.from) && !idsToDelete.has(e.to));
           state.texts = state.texts.filter(t => !t.parentId || !idsToDelete.has(t.parentId));
+          state.labels = (state.labels || []).filter(l => !l.parentId || !idsToDelete.has(l.parentId));
           state.drawings = state.drawings.filter(d => !d.parentId || !idsToDelete.has(d.parentId));
         }
-
-        if (selectedTextIds.size > 0) {
-          state.texts = state.texts.filter(t => !selectedTextIds.has(t.id));
-        }
-
-        if (selectedDrawingIds.size > 0) {
-          state.drawings = state.drawings.filter(d => !selectedDrawingIds.has(d.id));
-        }
-
-        clearAllSelections();
-        renderAll();
-        saveState();
-        showToast(`Удалено объектов: ${total}`);
+        if (selectedTextIds.size > 0) state.texts = state.texts.filter(t => !selectedTextIds.has(t.id));
+        if (selectedLabelIds.size > 0) state.labels = (state.labels || []).filter(l => !selectedLabelIds.has(l.id));
+        if (selectedDrawingIds.size > 0) state.drawings = state.drawings.filter(d => !selectedDrawingIds.has(d.id));
+        clearAllSelections(); renderAll(); saveState(); showToast(`Удалено объектов: ${total}`);
       });
 
       // --- Режим группового выделения рамкой («⬚ Выделить») ---
@@ -1357,80 +1463,42 @@
       }
 
       function applyMarqueeSelection(screenRect, additive) {
-        if (!additive) {
-          clearAllSelections();
-        }
-
-        const visibleNodes = state.nodes.filter(n => (n.parentId || null) === state.currentFolderId);
-        visibleNodes.forEach(node => {
+        if (!additive) clearAllSelections();
+        state.nodes.filter(n => (n.parentId || null) === state.currentFolderId).forEach(node => {
           const el = nodesLayer.querySelector(`.folder-node[data-id="${node.id}"]`);
-          if (el) {
-            const r = el.getBoundingClientRect();
-            if (rectsIntersect(screenRect, r)) {
-              selectedNodeIds.add(node.id);
-            }
-          }
+          if (el && rectsIntersect(screenRect, el.getBoundingClientRect())) selectedNodeIds.add(node.id);
         });
-
-        const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
-        visibleTexts.forEach(note => {
+        state.texts.filter(t => (t.parentId || null) === state.currentFolderId).forEach(note => {
           const el = textsLayer.querySelector(`.text-note[data-id="${note.id}"]`);
-          if (el) {
-            const r = el.getBoundingClientRect();
-            if (rectsIntersect(screenRect, r)) {
-              selectedTextIds.add(note.id);
-            }
-          }
+          if (el && rectsIntersect(screenRect, el.getBoundingClientRect())) selectedTextIds.add(note.id);
         });
-
-        const visibleDrawings = state.drawings.filter(d => (d.parentId || null) === state.currentFolderId);
-        visibleDrawings.forEach(dr => {
+        (state.labels || []).filter(l => (l.parentId || null) === state.currentFolderId).forEach(lbl => {
+          const el = labelsLayer.querySelector(`.free-label[data-id="${lbl.id}"]`);
+          if (el && rectsIntersect(screenRect, el.getBoundingClientRect())) selectedLabelIds.add(lbl.id);
+        });
+        state.drawings.filter(d => (d.parentId || null) === state.currentFolderId).forEach(dr => {
           const g = drawingsGroup.querySelector(`.drawing-group[data-id="${dr.id}"]`);
-          if (g) {
-            const r = g.getBoundingClientRect();
-            if (rectsIntersect(screenRect, r)) {
-              selectedDrawingIds.add(dr.id);
-            }
-          }
+          if (g && rectsIntersect(screenRect, g.getBoundingClientRect())) selectedDrawingIds.add(dr.id);
         });
-
-        updateDrawingControls();
-        updateGroupSelectionControls();
-        renderNodes();
-        renderTexts();
-        renderDrawings();
+        updateDrawingControls(); updateGroupSelectionControls();
+        renderNodes(); renderTexts(); renderLabels(); renderDrawings();
       }
 
-      // --- История действий (Отмена / Повтор, максимум 10 шагов) ---
       function createSnapshot() {
-        return JSON.stringify({
-          nodes: state.nodes,
-          edges: state.edges,
-          texts: state.texts,
-          drawings: state.drawings
-        });
+        return JSON.stringify({ nodes: state.nodes, edges: state.edges, texts: state.texts, labels: state.labels || [], drawings: state.drawings });
       }
 
       function pushHistory(snapshotStr = null) {
         const snap = snapshotStr !== null ? snapshotStr : createSnapshot();
         if (undoStack.length > 0 && undoStack[undoStack.length - 1] === snap) return;
         undoStack.push(snap);
-        if (undoStack.length > MAX_HISTORY) {
-          undoStack.shift();
-        }
-        redoStack = [];
-        updateHistoryButtons();
+        if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        redoStack = []; updateHistoryButtons();
       }
 
       function updateHistoryButtons() {
         btnUndo.disabled = undoStack.length === 0;
         btnRedo.disabled = redoStack.length === 0;
-        btnUndo.title = undoStack.length > 0
-          ? `Отменить действие (доступно шагов: ${undoStack.length}/${MAX_HISTORY}, Ctrl+Z)`
-          : 'Отменить действие (нет доступных шагов)';
-        btnRedo.title = redoStack.length > 0
-          ? `Повторить действие (доступно шагов: ${redoStack.length}/${MAX_HISTORY}, Ctrl+Y)`
-          : 'Повторить действие (нет доступных шагов)';
       }
 
       function restoreFromSnapshot(snapStr) {
@@ -1438,61 +1506,35 @@
         state.nodes = Array.isArray(parsed.nodes) ? parsed.nodes : [];
         state.edges = Array.isArray(parsed.edges) ? parsed.edges : [];
         state.texts = Array.isArray(parsed.texts) ? parsed.texts : [];
+        state.labels = Array.isArray(parsed.labels) ? parsed.labels : [];
         state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
-
-        if (state.currentFolderId && !state.nodes.some(n => n.id === state.currentFolderId)) {
-          state.currentFolderId = null;
-        }
-        Array.from(selectedNodeIds).forEach(id => {
-          if (!state.nodes.some(n => n.id === id)) selectedNodeIds.delete(id);
-        });
-        Array.from(selectedTextIds).forEach(id => {
-          if (!state.texts.some(t => t.id === id)) selectedTextIds.delete(id);
-        });
-        Array.from(selectedDrawingIds).forEach(id => {
-          if (!state.drawings.some(d => d.id === id)) selectedDrawingIds.delete(id);
-        });
-        inlineEditing = null;
-        editingTextNoteId = null;
+        if (state.currentFolderId && !state.nodes.some(n => n.id === state.currentFolderId)) state.currentFolderId = null;
+        Array.from(selectedNodeIds).forEach(id => { if (!state.nodes.some(n => n.id === id)) selectedNodeIds.delete(id); });
+        Array.from(selectedTextIds).forEach(id => { if (!state.texts.some(t => t.id === id)) selectedTextIds.delete(id); });
+        Array.from(selectedLabelIds).forEach(id => { if (!state.labels.some(l => l.id === id)) selectedLabelIds.delete(id); });
+        Array.from(selectedDrawingIds).forEach(id => { if (!state.drawings.some(d => d.id === id)) selectedDrawingIds.delete(id); });
+        inlineEditing = null; editingTextNoteId = null;
       }
 
       function performUndo() {
-        if (undoStack.length === 0) return;
-        redoStack.push(createSnapshot());
-        if (redoStack.length > MAX_HISTORY) redoStack.shift();
-        const prevSnap = undoStack.pop();
-        restoreFromSnapshot(prevSnap);
-        updateHistoryButtons();
-        renderAll();
-        saveState();
-        showToast('Действие отменено');
+        if (!undoStack.length) return;
+        redoStack.push(createSnapshot()); if (redoStack.length > MAX_HISTORY) redoStack.shift();
+        restoreFromSnapshot(undoStack.pop()); updateHistoryButtons(); renderAll(); saveState(); showToast('Действие отменено');
       }
 
       function performRedo() {
-        if (redoStack.length === 0) return;
-        undoStack.push(createSnapshot());
-        if (undoStack.length > MAX_HISTORY) undoStack.shift();
-        const nextSnap = redoStack.pop();
-        restoreFromSnapshot(nextSnap);
-        updateHistoryButtons();
-        renderAll();
-        saveState();
-        showToast('Действие повторено');
+        if (!redoStack.length) return;
+        undoStack.push(createSnapshot()); if (undoStack.length > MAX_HISTORY) undoStack.shift();
+        restoreFromSnapshot(redoStack.pop()); updateHistoryButtons(); renderAll(); saveState(); showToast('Действие повторено');
       }
 
       btnUndo.addEventListener('click', performUndo);
       btnRedo.addEventListener('click', performRedo);
 
-      // --- Работа с IndexedDB (поддерживает сотни мегабайт файлов в браузере) ---
       function openDB() {
         return new Promise((resolve, reject) => {
           const req = indexedDB.open(DB_NAME, DB_VERSION);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(STORE_NAME)) {
-              db.createObjectStore(STORE_NAME);
-            }
-          };
+          req.onupgradeneeded = (e) => { if (!e.target.result.objectStoreNames.contains(STORE_NAME)) e.target.result.createObjectStore(STORE_NAME); };
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
@@ -1503,13 +1545,8 @@
           const db = await openDB();
           const tx = db.transaction(STORE_NAME, 'readwrite');
           tx.objectStore(STORE_NAME).put(state, 'main');
-          tx.oncomplete = () => {
-            saveStatus.textContent = '● Автосохранено в браузере';
-          };
-        } catch (err) {
-          console.error(err);
-          saveStatus.textContent = '⚠ Ошибка сохранения';
-        }
+          tx.oncomplete = () => { saveStatus.textContent = '● Автосохранено в браузере'; };
+        } catch (err) { saveStatus.textContent = '⚠ Ошибка сохранения'; }
       }
 
       async function loadState() {
@@ -1522,20 +1559,15 @@
               if (req.result && Array.isArray(req.result.nodes)) {
                 state = req.result;
                 if (!Array.isArray(state.texts)) state.texts = [];
+                if (!Array.isArray(state.labels)) state.labels = [];
                 if (!Array.isArray(state.drawings)) state.drawings = [];
-                if (softenExistingColors(state.nodes)) {
-                  saveState();
-                }
+                if (softenExistingColors(state.nodes)) saveState();
                 resolve(true);
-              } else {
-                resolve(false);
-              }
+              } else resolve(false);
             };
             req.onerror = () => resolve(false);
           });
-        } catch (e) {
-          return false;
-        }
+        } catch (e) { return false; }
       }
 
       // --- Управление темами ---
@@ -1622,6 +1654,17 @@
           maxX = Math.max(maxX, t.x + 140);
           minY = Math.min(minY, t.y - 70);
           maxY = Math.max(maxY, t.y + 70);
+        });
+
+        const visibleLabels = (state.labels || []).filter(l => (l.parentId || null) === state.currentFolderId);
+        visibleLabels.forEach(l => {
+          hasItems = true;
+          const labelW = 200;
+          const labelH = l.fontSize ? l.fontSize * 1.6 : 45;
+          minX = Math.min(minX, l.x - labelW / 2);
+          maxX = Math.max(maxX, l.x + labelW / 2);
+          minY = Math.min(minY, l.y - labelH / 2);
+          maxY = Math.max(maxY, l.y + labelH / 2);
         });
 
         visibleDrawings.forEach(d => {
@@ -1764,198 +1807,299 @@
         if (connectMode) toggleConnectMode(false);
         if (drawMode) toggleDrawMode(false);
         if (selectMode) toggleSelectMode(false);
+        if (labelMode) toggleLabelMode(false);
         pushHistory();
-        const newNote = {
-          id: 'txt_' + Date.now(),
-          parentId: state.currentFolderId,
-          x: worldX,
-          y: worldY,
-          text: 'Заметка',
-          color: COLORS[2]
-        };
+        const newNote = { id: 'txt_' + Date.now(), parentId: state.currentFolderId, x: worldX, y: worldY, w: 250, h: 130, text: 'Заметка', color: COLORS[2] };
         state.texts.push(newNote);
         selectSingleText(newNote.id);
         editingTextNoteId = newNote.id;
-        renderAll();
-        saveState();
+        renderAll(); saveState();
+      }
+
+      function getNoteCenter(note) {
+        return {
+          x: (note.x || 0) + (note.w || 250) / 2,
+          y: (note.y || 0) + (note.h || 130) / 2
+        };
       }
 
       function finishTextNoteEdit(noteId, rawValue, shouldSave) {
         if (editingTextNoteId !== noteId) return;
         editingTextNoteId = null;
-
         if (shouldSave) {
           const trimmed = rawValue.trim();
           const note = state.texts.find(t => t.id === noteId);
-          if (!trimmed) {
-            if (note) {
-              pushHistory();
-              state.texts = state.texts.filter(t => t.id !== noteId);
-              selectedTextIds.delete(noteId);
-              updateGroupSelectionControls();
-              saveState();
-            }
-          } else if (note && note.text !== trimmed) {
+          if (!trimmed && note) {
             pushHistory();
-            note.text = trimmed;
-            saveState();
+            state.texts = state.texts.filter(t => t.id !== noteId);
+            selectedTextIds.delete(noteId); updateGroupSelectionControls(); saveState();
+          } else if (note && note.text !== trimmed) {
+            pushHistory(); note.text = trimmed; saveState();
           }
         }
         renderTexts();
       }
 
+      function attachNoteResize(el, note) {
+        el.querySelector('.text-note-resize').addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const startScr = { x: e.clientX, y: e.clientY };
+          const rect = el.getBoundingClientRect();
+          const z = getCurrentCamera().zoom || 1;
+          const origW = note.w || Math.round(rect.width / z);
+          const origH = note.h || Math.round(rect.height / z);
+          let resized = false;
+          const snapBefore = createSnapshot();
+          const onResMove = (ev) => {
+            resized = true;
+            const zc = getCurrentCamera().zoom || 1;
+            note.w = Math.max(180, Math.round(origW + (ev.clientX - startScr.x) / zc));
+            note.h = Math.max(96, Math.round(origH + (ev.clientY - startScr.y) / zc));
+            el.style.width = note.w + 'px'; el.style.height = note.h + 'px';
+          };
+          const onResUp = () => {
+            window.removeEventListener('pointermove', onResMove); window.removeEventListener('pointerup', onResUp); window.removeEventListener('pointercancel', onResUp);
+            if (resized) { pushHistory(snapBefore); saveState(); }
+          };
+          window.addEventListener('pointermove', onResMove); window.addEventListener('pointerup', onResUp); window.addEventListener('pointercancel', onResUp);
+        });
+      }
+
       function renderTexts() {
         textsLayer.innerHTML = '';
         if (!Array.isArray(state.texts)) state.texts = [];
-        const visibleTexts = state.texts.filter(t => (t.parentId || null) === state.currentFolderId);
         const isLight = document.body.classList.contains('light-theme');
 
-        visibleTexts.forEach(note => {
+        state.texts.filter(t => (t.parentId || null) === state.currentFolderId).forEach(note => {
           const isEditing = editingTextNoteId === note.id;
           const noteColor = note.color || COLORS[2];
           const el = document.createElement('div');
           el.className = 'text-note' + (selectedTextIds.has(note.id) ? ' selected' : '');
-          el.style.left = `${note.x}px`;
-          el.style.top = `${note.y}px`;
+          el.style.left = (note.x - (note.w || 250) / 2) + 'px';
+          el.style.top = (note.y - (note.h || 130) / 2) + 'px';
+          if (note.w) el.style.width = note.w + 'px';
+          if (note.h) el.style.height = note.h + 'px';
           el.style.setProperty('--note-color', noteColor);
           el.style.setProperty('--note-bg', hexToRgba(noteColor, isLight ? 0.22 : 0.28));
           el.dataset.id = note.id;
 
-          el.innerHTML = `
-            <div class="text-note-actions">
-              <button class="node-btn color-note-btn" title="Сменить цвет стикера">🎨</button>
-              <button class="node-btn delete delete-note-btn" title="Удалить стикер">✕</button>
-            </div>
-            ${isEditing
-              ? `<textarea class="inline-note-input" placeholder="Введите текст..."></textarea>`
-              : `<div class="text-note-content" title="Двойной клик, чтобы изменить текст"></div>`
-            }
-          `;
+          el.innerHTML = '<div class="text-note-actions"><button class="node-btn color-note-btn" title="Сменить цвет стикера">🎨</button><button class="node-btn delete delete-note-btn" title="Удалить стикер">✕</button></div>' +
+            (isEditing ? '<textarea class="inline-note-input" placeholder="Введите текст..."></textarea>' : '<div class="text-note-content" title="Двойной клик, чтобы изменить текст"></div>') +
+            '<div class="text-note-resize" title="Потяните, чтобы изменить размер стикера">↘</div>';
 
+          attachNoteResize(el, note);
           el.querySelector('.color-note-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
           el.querySelector('.color-note-btn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            pushHistory();
-            const idx = COLORS.indexOf(noteColor);
-            note.color = COLORS[(idx + 1) % COLORS.length];
-            renderTexts();
-            saveState();
+            e.stopPropagation(); pushHistory();
+            note.color = COLORS[(COLORS.indexOf(noteColor) + 1) % COLORS.length];
+            renderTexts(); saveState();
           });
-
           el.querySelector('.delete-note-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
           el.querySelector('.delete-note-btn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            pushHistory();
+            e.stopPropagation(); pushHistory();
             state.texts = state.texts.filter(t => t.id !== note.id);
-            selectedTextIds.delete(note.id);
-            updateGroupSelectionControls();
-            renderTexts();
-            saveState();
-            showToast('Стикер удалён');
+            selectedTextIds.delete(note.id); updateGroupSelectionControls(); renderTexts(); saveState(); showToast('Стикер удалён');
           });
 
           if (isEditing) {
-            const textarea = el.querySelector('.inline-note-input');
-            textarea.value = note.text;
-            textarea.addEventListener('pointerdown', (e) => e.stopPropagation());
-            textarea.addEventListener('dblclick', (e) => e.stopPropagation());
-            textarea.addEventListener('keydown', (e) => {
-              e.stopPropagation();
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                finishTextNoteEdit(note.id, textarea.value, true);
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                finishTextNoteEdit(note.id, note.text, false);
-              }
-            });
-            textarea.addEventListener('blur', () => {
-              finishTextNoteEdit(note.id, textarea.value, true);
-            });
-            setTimeout(() => {
-              textarea.focus();
-              textarea.select();
-            }, 0);
+            const ta = el.querySelector('.inline-note-input');
+            ta.value = note.text;
+            const autoFitNote = () => {
+              const neededH = ta.scrollHeight + 36;
+              if (neededH > (note.h || el.offsetHeight)) { note.h = Math.round(neededH); el.style.height = note.h + 'px'; }
+            };
+            ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+            ta.addEventListener('dblclick', (e) => e.stopPropagation());
+            ta.addEventListener('input', () => { note.text = ta.value; autoFitNote(); });
+            ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finishTextNoteEdit(note.id, note.text, false); } });
+            ta.addEventListener('blur', () => finishTextNoteEdit(note.id, ta.value, true));
+            setTimeout(() => { autoFitNote(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 0);
           } else {
-            const contentEl = el.querySelector('.text-note-content');
-            contentEl.textContent = note.text;
-            contentEl.addEventListener('dblclick', (e) => {
+            const cEl = el.querySelector('.text-note-content');
+            cEl.textContent = note.text;
+            const openEdit = (e) => {
               if (drawMode || connectMode) return;
               e.stopPropagation();
-              draggingText = null;
-              draggingTextEl = null;
-              groupDragOrigins = null;
-              editingTextNoteId = note.id;
-              selectSingleText(note.id);
-              updateGroupSelectionControls();
-              renderTexts();
-            });
+              const z = getCurrentCamera().zoom || 1;
+              const r = el.getBoundingClientRect();
+              if (!note.w) note.w = Math.max(220, Math.round(r.width / z));
+              if (!note.h) note.h = Math.max(110, Math.round(r.height / z));
+              draggingText = null; draggingTextEl = null; groupDragOrigins = null;
+              editingTextNoteId = note.id; selectSingleText(note.id); updateGroupSelectionControls(); renderTexts();
+            };
+            cEl.addEventListener('dblclick', openEdit);
+            el.addEventListener('dblclick', (e) => { if (!e.target.closest('.node-btn') && !e.target.closest('.text-note-resize')) openEdit(e); });
           }
 
-          el.addEventListener('dblclick', (e) => {
-            if (drawMode || connectMode || isEditing) return;
-            if (e.target.closest('.node-btn')) return;
-            e.stopPropagation();
-            draggingText = null;
-            draggingTextEl = null;
-            groupDragOrigins = null;
-            editingTextNoteId = note.id;
-            selectSingleText(note.id);
-            updateGroupSelectionControls();
-            renderTexts();
-          });
-
           el.addEventListener('pointerdown', (e) => {
-            if (drawMode || isEditing) return;
-            if (e.target.closest('.node-btn') || e.target.closest('textarea')) return;
+            if (drawMode || isEditing || e.target.closest('.node-btn') || e.target.closest('.text-note-resize') || e.target.closest('textarea')) return;
             e.stopPropagation();
-
-            const isMultiModifier = e.shiftKey || e.ctrlKey || e.metaKey;
-            if (isMultiModifier) {
-              if (selectedTextIds.has(note.id)) {
-                selectedTextIds.delete(note.id);
-              } else {
-                selectedTextIds.add(note.id);
-              }
-              updateDrawingControls();
-              updateGroupSelectionControls();
-              renderNodes();
-              renderDrawings();
-              renderTexts();
-              return;
+            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+              if (selectedTextIds.has(note.id)) selectedTextIds.delete(note.id); else selectedTextIds.add(note.id);
+              updateDrawingControls(); updateGroupSelectionControls(); renderNodes(); renderLabels(); renderDrawings(); renderTexts(); return;
             }
-
-            const selectionChanged = !selectedTextIds.has(note.id) || getTotalSelectedCount() !== 1;
-            if (!selectedTextIds.has(note.id)) {
-              selectSingleText(note.id);
-            }
-            updateDrawingControls();
-            updateGroupSelectionControls();
-
-            draggingText = note;
-            draggingTextEl = el;
-            hasMovedText = false;
-            pendingDragSnapshot = createSnapshot();
+            const changed = !selectedTextIds.has(note.id) || getTotalSelectedCount() !== 1;
+            if (!selectedTextIds.has(note.id)) selectSingleText(note.id);
+            updateDrawingControls(); updateGroupSelectionControls();
+            draggingText = note; draggingTextEl = el; hasMovedText = false; pendingDragSnapshot = createSnapshot();
             textDragStartScreen = { x: e.clientX, y: e.clientY };
-            const worldPos = screenToWorld(e.clientX, e.clientY);
-            textDragOffset.x = worldPos.x - note.x;
-            textDragOffset.y = worldPos.y - note.y;
-            captureGroupDragOrigins(worldPos);
-
-            if (selectionChanged) {
-              renderNodes();
-              renderDrawings();
-              textsLayer.querySelectorAll('.text-note').forEach(item => {
-                item.classList.toggle('selected', selectedTextIds.has(item.dataset.id));
-              });
+            const wp = screenToWorld(e.clientX, e.clientY);
+            const cx = note.x;
+            const cy = note.y;
+            textDragOffset.x = wp.x - cx; textDragOffset.y = wp.y - cy;
+            captureGroupDragOrigins(wp);
+            if (changed) {
+              renderNodes(); renderLabels(); renderDrawings();
+              textsLayer.querySelectorAll('.text-note').forEach(x => x.classList.toggle('selected', selectedTextIds.has(x.dataset.id)));
             }
           });
-
           textsLayer.appendChild(el);
         });
       }
 
+      // --- Прозрачный крупный текст по полю (размер 20–50) ---
+      function toggleLabelMode(forceState = null) {
+        labelMode = forceState !== null ? forceState : !labelMode;
+        if (labelMode) {
+          if (drawMode) toggleDrawMode(false);
+          if (connectMode) toggleConnectMode(false);
+          if (selectMode) toggleSelectMode(false);
+        }
+        btnAddLabel.classList.toggle('btn-active', labelMode);
+        viewport.classList.toggle('label-cursor', labelMode);
+        updateLabelControls();
+        hintText.textContent = labelMode
+          ? 'Нажмите в любое место поля, чтобы написать крупным текстом (20–50)'
+          : 'Двойной клик: по папке — войти, по тексту — изменить';
+      }
+
+      function initLabelSwatches() {
+        labelSwatches.innerHTML = '';
+        ['#f8fafc', '#0f172a', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'].forEach(color => {
+          const sw = document.createElement('div');
+          sw.className = 'mini-swatch';
+          sw.style.backgroundColor = color;
+          sw.addEventListener('click', () => {
+            activeLabelColor = color;
+            const singleId = getSingleSelectedLabelId();
+            if (singleId) {
+              const lbl = (state.labels || []).find(l => l.id === singleId);
+              if (lbl && lbl.color !== color) { pushHistory(); lbl.color = color; renderLabels(); saveState(); }
+            }
+          });
+          labelSwatches.appendChild(sw);
+        });
+      }
+
+      function changeLabelFontSize(delta) {
+        const singleId = getSingleSelectedLabelId();
+        const curLbl = singleId ? (state.labels || []).find(l => l.id === singleId) : null;
+        const baseSize = curLbl ? Number(curLbl.fontSize || 28) : activeLabelFontSize;
+        const nextSize = Math.min(50, Math.max(20, baseSize + delta));
+        activeLabelFontSize = nextSize;
+        if (curLbl && curLbl.fontSize !== nextSize) { pushHistory(); curLbl.fontSize = nextSize; renderLabels(); saveState(); }
+        updateLabelControls();
+      }
+      document.getElementById('btn-lbl-font-down').addEventListener('click', () => changeLabelFontSize(-4));
+      document.getElementById('btn-lbl-font-up').addEventListener('click', () => changeLabelFontSize(4));
+
+      function createFreeLabelAt(worldX, worldY) {
+        if (!Array.isArray(state.labels)) state.labels = [];
+        pushHistory();
+        const col = activeLabelColor || (document.body.classList.contains('light-theme') ? '#0f172a' : '#f8fafc');
+        const lbl = { id: 'lbl_' + Date.now(), parentId: state.currentFolderId, x: Math.round(worldX), y: Math.round(worldY - activeLabelFontSize * 0.6), text: '', fontSize: activeLabelFontSize, color: col };
+        state.labels.push(lbl);
+        selectSingleLabel(lbl.id);
+        renderAll(); saveState();
+        setTimeout(() => {
+          const el = labelsLayer.querySelector('.free-label[data-id="' + lbl.id + '"] .free-label-text');
+          if (el) el.focus();
+        }, 20);
+      }
+
+      function bindLabelDragAndDelete(box, ctrl, txtEl, lbl) {
+        ctrl.querySelector('.free-label-drag').addEventListener('pointerdown', (e) => {
+          if (drawMode) return;
+          e.preventDefault(); e.stopPropagation();
+          selectSingleLabel(lbl.id); updateDrawingControls(); updateGroupSelectionControls();
+          const startScr = { x: e.clientX, y: e.clientY };
+          const wp0 = screenToWorld(e.clientX, e.clientY);
+          const offset = { x: wp0.x - lbl.x, y: wp0.y - lbl.y };
+          captureGroupDragOrigins(wp0); const snapBefore = createSnapshot(); let moved = false;
+          const onMove = (ev) => {
+            if (!moved && Math.hypot(ev.clientX - startScr.x, ev.clientY - startScr.y) < 3) return;
+            moved = true; const wp = screenToWorld(ev.clientX, ev.clientY);
+            if (getTotalSelectedCount() > 1 && groupDragOrigins) applyGroupDragDelta(wp.x - groupDragStartWorld.x, wp.y - groupDragStartWorld.y);
+            else { lbl.x = wp.x - offset.x; lbl.y = wp.y - offset.y; box.style.left = lbl.x + 'px'; box.style.top = lbl.y + 'px'; }
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+            groupDragOrigins = null; if (moved) { pushHistory(snapBefore); saveState(); }
+          };
+          window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+        });
+
+        const delBtn = ctrl.querySelector('.free-label-del');
+        delBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation(); pushHistory();
+          state.labels = state.labels.filter(x => x.id !== lbl.id);
+          selectedLabelIds.delete(lbl.id); renderLabels(); updateGroupSelectionControls(); saveState(); showToast('Надпись удалена');
+        });
+      }
+
+      function renderLabels() {
+        labelsLayer.innerHTML = '';
+        if (!Array.isArray(state.labels)) state.labels = [];
+        const defColor = document.body.classList.contains('light-theme') ? '#0f172a' : '#f8fafc';
+        state.labels.filter(l => (l.parentId || null) === state.currentFolderId).forEach(lbl => {
+          const box = document.createElement('div');
+          box.className = 'free-label' + (selectedLabelIds.has(lbl.id) ? ' selected' : '');
+          box.dataset.id = lbl.id; box.style.left = lbl.x + 'px'; box.style.top = lbl.y + 'px';
+          const ctrl = document.createElement('div'); ctrl.className = 'free-label-ctrl';
+          ctrl.innerHTML = '<span class="free-label-drag" title="Переместить надпись">⋮⋮</span><button type="button" class="free-label-del" title="Удалить надпись">✕</button>';
+          const txtEl = document.createElement('div'); txtEl.className = 'free-label-text'; txtEl.contentEditable = 'true';
+          txtEl.style.fontSize = Math.min(50, Math.max(20, Number(lbl.fontSize || 28))) + 'px';
+          txtEl.style.color = lbl.color || defColor; txtEl.innerText = lbl.text || '';
+
+          let beforeEditSnap = null;
+          const selectThis = () => {
+            if (!selectedLabelIds.has(lbl.id) || getTotalSelectedCount() > 1) {
+              selectSingleLabel(lbl.id); updateDrawingControls(); updateGroupSelectionControls();
+              renderNodes(); renderTexts(); renderDrawings();
+              labelsLayer.querySelectorAll('.free-label').forEach(x => x.classList.toggle('selected', x === box));
+            }
+          };
+          txtEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); selectThis(); });
+          txtEl.addEventListener('dblclick', (e) => e.stopPropagation());
+          txtEl.addEventListener('focus', () => { beforeEditSnap = createSnapshot(); selectThis(); });
+          txtEl.addEventListener('input', () => { lbl.text = txtEl.innerText; });
+          txtEl.addEventListener('blur', () => {
+            setTimeout(() => {
+              if (!state.labels.some(x => x.id === lbl.id)) return;
+              if (!(txtEl.innerText || '').trim()) {
+                state.labels = state.labels.filter(x => x.id !== lbl.id); selectedLabelIds.delete(lbl.id); updateGroupSelectionControls(); saveState(); box.remove();
+              } else { if (beforeEditSnap) pushHistory(beforeEditSnap); saveState(); }
+            }, 120);
+          });
+          txtEl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); txtEl.blur(); } });
+
+          bindLabelDragAndDelete(box, ctrl, txtEl, lbl);
+          box.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+              if (selectedLabelIds.has(lbl.id)) selectedLabelIds.delete(lbl.id); else selectedLabelIds.add(lbl.id);
+              box.classList.toggle('selected', selectedLabelIds.has(lbl.id)); updateDrawingControls(); updateGroupSelectionControls();
+            } else selectThis();
+          });
+          box.addEventListener('dblclick', (e) => e.stopPropagation());
+          box.append(ctrl, txtEl); labelsLayer.appendChild(box);
+        });
+      }
+
       // --- Маркер (рисование и обводки в любом месте с возможностью перетаскивания) ---
+
+
       function pointsToSvgPath(points) {
         if (!points || points.length === 0) return '';
         if (points.length === 1) {
@@ -2089,6 +2233,7 @@
               updateGroupSelectionControls();
               renderNodes();
               renderTexts();
+              renderLabels();
               renderDrawings();
               return;
             }
@@ -2111,6 +2256,7 @@
 
             renderNodes();
             renderTexts();
+            renderLabels();
             drawingsGroup.querySelectorAll('.drawing-group').forEach(item => {
               item.classList.toggle('selected', selectedDrawingIds.has(item.dataset.id));
             });
@@ -2125,6 +2271,7 @@
         renderBreadcrumbs();
         renderDrawings();
         renderTexts();
+        renderLabels();
         renderNodes();
         renderEdges();
         updateCameraTransform();
@@ -2144,39 +2291,28 @@
 
           const el = document.createElement('div');
           el.className = 'folder-node' + (selectedNodeIds.has(node.id) ? ' selected' : '');
-          el.style.left = `${node.x}px`;
-          el.style.top = `${node.y}px`;
+          el.style.left = node.x + 'px';
+          el.style.top = node.y + 'px';
           el.dataset.id = node.id;
 
           let badgesHtml = '';
-          if (subFoldersCount > 0) {
-            badgesHtml += `<span class="badge-item" title="Вложенных папок">📁 ${subFoldersCount}</span>`;
-          }
-          if (filesCount > 0) {
-            badgesHtml += `<span class="badge-item" title="Прикреплённых файлов">📎 ${filesCount}</span>`;
-          }
+          if (subFoldersCount > 0) badgesHtml += '<span class="badge-item" title="Вложенных папок">📁 ' + subFoldersCount + '</span>';
+          if (filesCount > 0) badgesHtml += '<span class="badge-item" title="Прикреплённых файлов">📎 ' + filesCount + '</span>';
 
-          el.innerHTML = `
-            <div class="node-actions">
-              <button class="node-btn open-btn" title="Войти внутрь папки">📂</button>
-              <button class="node-btn link-btn" title="Провести стрелку от этой папки">↗</button>
-              <button class="node-btn edit-btn" title="Настройки и файлы">✎</button>
-              <button class="node-btn delete delete-btn" title="Удалить папку">✕</button>
-            </div>
-            <div class="folder-body" style="--folder-color: ${node.color};">
-              ${isEditingTitle
-                ? `<input type="text" class="inline-title-input" />`
-                : `<div class="folder-title" title="Двойной клик, чтобы изменить название"></div>`
-              }
-              <div class="folder-badges">${badgesHtml}</div>
-            </div>
-            ${isEditingDesc
-              ? `<textarea class="inline-caption-input" placeholder="Что лежит внутри..."></textarea>`
-              : `<div class="folder-caption ${node.desc ? '' : 'is-empty'}" title="Двойной клик, чтобы изменить подпись"></div>`
-            }
-          `;
+          el.innerHTML = '<div class="node-actions">' +
+              '<button class="node-btn open-btn" title="Войти внутрь папки">📂</button>' +
+              '<button class="node-btn link-btn" title="Провести стрелку от этой папки">↗</button>' +
+              '<button class="node-btn edit-btn" title="Настройки и файлы">✎</button>' +
+              '<button class="node-btn delete delete-btn" title="Удалить папку">✕</button>' +
+            '</div>' +
+            '<div class="folder-body" style="--folder-color: ' + node.color + ';">' +
+              (isEditingTitle ? '<input type="text" class="inline-title-input" />' : '<div class="folder-title" title="Двойной клик, чтобы изменить название"></div>') +
+              '<div class="folder-badges">' + badgesHtml + '</div>' +
+            '</div>' +
+            (isEditingDesc
+              ? '<textarea class="inline-caption-input" placeholder="Список или описание (Enter — новая строка)..."></textarea>'
+              : '<div class="folder-caption ' + (node.desc ? '' : 'is-empty') + '" title="Двойной клик, чтобы изменить подпись"></div>');
 
-          // Настройка поля названия (режим просмотра или редактирования)
           if (isEditingTitle) {
             const titleInput = el.querySelector('.inline-title-input');
             titleInput.value = node.title;
@@ -2184,68 +2320,40 @@
             titleInput.addEventListener('dblclick', (e) => e.stopPropagation());
             titleInput.addEventListener('keydown', (e) => {
               e.stopPropagation();
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                finishInlineEdit(node.id, 'title', titleInput.value, true);
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                finishInlineEdit(node.id, 'title', node.title, false);
-              }
+              if (e.key === 'Enter') { e.preventDefault(); finishInlineEdit(node.id, 'title', titleInput.value, true); }
+              else if (e.key === 'Escape') { e.preventDefault(); finishInlineEdit(node.id, 'title', node.title, false); }
             });
-            titleInput.addEventListener('blur', () => {
-              finishInlineEdit(node.id, 'title', titleInput.value, true);
-            });
-            setTimeout(() => {
-              titleInput.focus();
-              titleInput.select();
-            }, 0);
+            titleInput.addEventListener('blur', () => finishInlineEdit(node.id, 'title', titleInput.value, true));
+            setTimeout(() => { titleInput.focus(); titleInput.select(); }, 0);
           } else {
             const titleEl = el.querySelector('.folder-title');
             titleEl.textContent = node.title;
-            titleEl.addEventListener('pointerdown', (e) => {
-              if (connectMode || drawMode) return;
-              e.stopPropagation();
-            });
-            titleEl.addEventListener('dblclick', (e) => {
-              e.stopPropagation();
-              startInlineEdit(node.id, 'title');
-            });
+            titleEl.addEventListener('pointerdown', (e) => { if (!connectMode && !drawMode) e.stopPropagation(); });
+            titleEl.addEventListener('dblclick', (e) => { e.stopPropagation(); startInlineEdit(node.id, 'title'); });
           }
 
-          // Настройка поля подписи под папкой (режим просмотра или редактирования)
           if (isEditingDesc) {
             const descInput = el.querySelector('.inline-caption-input');
             descInput.value = node.desc || '';
+            const autoGrowDesc = () => {
+              descInput.style.height = 'auto';
+              descInput.style.height = Math.max(76, descInput.scrollHeight + 4) + 'px';
+            };
             descInput.addEventListener('pointerdown', (e) => e.stopPropagation());
             descInput.addEventListener('dblclick', (e) => e.stopPropagation());
+            descInput.addEventListener('input', autoGrowDesc);
             descInput.addEventListener('keydown', (e) => {
               e.stopPropagation();
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                finishInlineEdit(node.id, 'desc', descInput.value, true);
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                finishInlineEdit(node.id, 'desc', node.desc || '', false);
-              }
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishInlineEdit(node.id, 'desc', descInput.value, true); }
+              else if (e.key === 'Escape') { e.preventDefault(); finishInlineEdit(node.id, 'desc', node.desc || '', false); }
             });
-            descInput.addEventListener('blur', () => {
-              finishInlineEdit(node.id, 'desc', descInput.value, true);
-            });
-            setTimeout(() => {
-              descInput.focus();
-              descInput.select();
-            }, 0);
+            descInput.addEventListener('blur', () => finishInlineEdit(node.id, 'desc', descInput.value, true));
+            setTimeout(() => { autoGrowDesc(); descInput.focus(); descInput.setSelectionRange(descInput.value.length, descInput.value.length); }, 0);
           } else {
             const captionEl = el.querySelector('.folder-caption');
             captionEl.textContent = node.desc || '+ добавить подпись';
-            captionEl.addEventListener('pointerdown', (e) => {
-              if (connectMode || drawMode) return;
-              e.stopPropagation();
-            });
-            captionEl.addEventListener('dblclick', (e) => {
-              e.stopPropagation();
-              startInlineEdit(node.id, 'desc');
-            });
+            captionEl.addEventListener('pointerdown', (e) => { if (!connectMode && !drawMode) e.stopPropagation(); });
+            captionEl.addEventListener('dblclick', (e) => { e.stopPropagation(); startInlineEdit(node.id, 'desc'); });
           }
 
           el.querySelector('.open-btn').addEventListener('click', (e) => {
@@ -2297,6 +2405,7 @@
               updateDrawingControls();
               updateGroupSelectionControls();
               renderTexts();
+              renderLabels();
               renderDrawings();
               renderNodes();
               return;
@@ -2321,6 +2430,7 @@
 
             if (selectionChanged && !inlineEditing) {
               renderTexts();
+              renderLabels();
               renderDrawings();
               nodesLayer.querySelectorAll('.folder-node').forEach(item => {
                 item.classList.toggle('selected', selectedNodeIds.has(item.dataset.id));
@@ -2690,40 +2800,26 @@
       viewport.addEventListener('pointerdown', (e) => {
         if (drawMode) {
           const pt = screenToWorld(e.clientX, e.clientY);
-          isDrawingStroke = true;
-          currentStrokePoints = [pt];
-          tempDrawing.style.display = 'block';
-          tempDrawing.setAttribute('stroke', activeMarkerColor);
-          tempDrawing.setAttribute('d', pointsToSvgPath(currentStrokePoints));
+          isDrawingStroke = true; currentStrokePoints = [pt];
+          tempDrawing.style.display = 'block'; tempDrawing.setAttribute('stroke', activeMarkerColor); tempDrawing.setAttribute('d', pointsToSvgPath(currentStrokePoints));
           return;
         }
-
-        if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.drawing-group') || e.target.closest('.edge-path')) return;
-
-        // Выделение рамкой при включённом режиме «⬚ Выделить» или зажатом Shift на пустом месте
+        if (e.target.closest('.folder-node') || e.target.closest('.text-note') || e.target.closest('.free-label') || e.target.closest('.drawing-group') || e.target.closest('.edge-path')) return;
+        if (labelMode) {
+          const pt = screenToWorld(e.clientX, e.clientY);
+          createFreeLabelAt(pt.x, pt.y);
+          toggleLabelMode(false);
+          return;
+        }
         if (selectMode || e.shiftKey) {
-          isMarqueeSelecting = true;
-          marqueeAdditive = e.shiftKey || e.ctrlKey || e.metaKey;
-          marqueeStartScreen = { x: e.clientX, y: e.clientY };
-          selectionMarquee.style.left = `${e.clientX}px`;
-          selectionMarquee.style.top = `${e.clientY}px`;
-          selectionMarquee.style.width = '0px';
-          selectionMarquee.style.height = '0px';
-          selectionMarquee.style.display = 'block';
+          isMarqueeSelecting = true; marqueeAdditive = e.shiftKey || e.ctrlKey || e.metaKey; marqueeStartScreen = { x: e.clientX, y: e.clientY };
+          selectionMarquee.style.left = e.clientX + 'px'; selectionMarquee.style.top = e.clientY + 'px'; selectionMarquee.style.width = '0px'; selectionMarquee.style.height = '0px'; selectionMarquee.style.display = 'block';
           return;
         }
-
-        const cam = getCurrentCamera();
-        isPanning = true;
-        panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
-        viewport.classList.add('grabbing');
+        const cam = getCurrentCamera(); isPanning = true; panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y }; viewport.classList.add('grabbing');
         if (getTotalSelectedCount() > 0) {
-          clearAllSelections();
-          updateDrawingControls();
-          updateGroupSelectionControls();
-          renderNodes();
-          renderTexts();
-          renderDrawings();
+          clearAllSelections(); updateDrawingControls(); updateGroupSelectionControls();
+          renderNodes(); renderTexts(); renderLabels(); renderDrawings();
         }
       });
 
@@ -2739,8 +2835,8 @@
           } else {
             draggingText.x = worldPos.x - textDragOffset.x;
             draggingText.y = worldPos.y - textDragOffset.y;
-            draggingTextEl.style.left = `${draggingText.x}px`;
-            draggingTextEl.style.top = `${draggingText.y}px`;
+            draggingTextEl.style.left = `${draggingText.x - (draggingText.w || 250) / 2}px`;
+            draggingTextEl.style.top = `${draggingText.y - (draggingText.h || 130) / 2}px`;
           }
           return;
         }
@@ -2840,6 +2936,7 @@
             updateGroupSelectionControls();
             renderNodes();
             renderTexts();
+            renderLabels();
             renderDrawings();
           }
           return;
@@ -2918,8 +3015,10 @@
         createTextNoteAt(center.x + jitterX, center.y + jitterY);
       });
 
+      btnAddLabel.addEventListener('click', () => toggleLabelMode());
       btnDrawMode.addEventListener('click', () => toggleDrawMode());
       btnConnectMode.addEventListener('click', () => toggleConnectMode());
+
 
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
         applyZoom(1.2, window.innerWidth / 2, window.innerHeight / 2);
@@ -2947,7 +3046,8 @@
       });
 
       window.addEventListener('keydown', (e) => {
-        const isTextInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+        const isTextInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) || document.activeElement.isContentEditable;
+
 
         if ((e.ctrlKey || e.metaKey) && !isTextInput && !modalBackdrop.classList.contains('open')) {
           if (e.code === 'KeyZ' && !e.shiftKey) {
@@ -3029,8 +3129,10 @@
         applyTheme(savedTheme);
         initPalette();
         initDrawingSwatches();
+        initLabelSwatches();
 
         const hasData = await loadState();
+
         if (!hasData) {
           state.nodes = [
             {
