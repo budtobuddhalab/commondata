@@ -233,6 +233,11 @@
       color: #059669;
     }
 
+    .status-pill.connecting-peer {
+      background: #fffbeb;
+      color: #d97706;
+    }
+
     .status-pill.error {
       background: #fef2f2;
       color: #dc2626;
@@ -867,6 +872,7 @@
         subtitle: "Прямой шифрованный обмен",
         statusConnecting: "Подключение...",
         statusReady: "Готов к связи",
+        statusLinking: "Установка канала...",
         statusLinked: "Соединено",
         statusRetry: "Повтор сети...",
         deviceCodeLabel: "КОД ЭТОГО УСТРОЙСТВА",
@@ -886,6 +892,7 @@
         enter6: "Введите 6 цифр получателя",
         notConnected: "Сначала соедините два устройства",
         disconnectedToast: "Соединение разорвано",
+        peerTimeoutToast: "Не удалось пробить связь. Проверьте код или нажмите на статус сети",
         copyTextBtn: "Скопировать текст",
         sentLabel: "Отправлено",
         receivedLabel: "Получено"
@@ -895,6 +902,7 @@
         subtitle: "Direct encrypted transfer",
         statusConnecting: "Connecting...",
         statusReady: "Ready to link",
+        statusLinking: "Linking...",
         statusLinked: "Connected",
         statusRetry: "Reconnecting...",
         deviceCodeLabel: "THIS DEVICE CODE",
@@ -914,6 +922,7 @@
         enter6: "Enter 6-digit code",
         notConnected: "Connect two devices first",
         disconnectedToast: "Disconnected",
+        peerTimeoutToast: "Connection timed out. Check the code or tap network status",
         copyTextBtn: "Copy text",
         sentLabel: "Sent",
         receivedLabel: "Received"
@@ -965,7 +974,6 @@
           const videos = files
             .filter(f => /\.(mp4|webm|mov)$/i.test(f.name))
             .map(f => f.name);
-          // Приоритет свежим/не-старым именам
           videos.sort((a, b) => (a.startsWith("robot") ? 1 : -1));
           videos.forEach(name => {
             candidates.push(name);
@@ -1001,17 +1009,19 @@
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
     // Генерация 6-значного кода
     const myCode = String(Math.floor(100000 + Math.random() * 900000));
     document.getElementById("myCodeDisplay").textContent = myCode;
 
-    // Состояние связи (MQTT поверх WebSocket на порту 443 + WebRTC DataChannel)
+    // Список брокеров сигналинга (включая стандартный порт 443 для мобильных сетей)
     const BROKERS = [
+      "wss://mqtt.eclipseprojects.io:443/mqtt",
       "wss://broker.emqx.io:8084/mqtt",
-      "wss://broker.hivemq.com:8884/mqtt"
+      "wss://broker.hivemq.com:8884/mqtt",
+      "wss://test.mosquitto.org:8081"
     ];
     let brokerIndex = 0;
     let ws = null;
@@ -1020,8 +1030,16 @@
     let dc = null;
     let remoteCode = null;
     let isConnected = false;
+    let isConnectingPeer = false;
+    let peerConnectTimer = null;
+    let autoReconnectTimer = null;
 
-    const CHANNEL_PREFIX = "budto_most_v3_secure_";
+    // Очередь ICE-кандидатов, чтобы ранние сетевые маршруты на мобильном интернете не терялись
+    let remoteDescSet = false;
+    let pendingIceCandidates = [];
+    let pendingSignalQueue = [];
+
+    const CHANNEL_PREFIX = "budto_most_v4_secure_";
     const statusPill = document.getElementById("statusPill");
     const statusText = document.getElementById("statusText");
     const peerCodeInput = document.getElementById("peerCodeInput");
@@ -1032,6 +1050,12 @@
         statusPill.className = "status-pill connected";
         statusText.textContent = t("statusLinked");
         peerCodeInput.value = t("linkedInputPrefix") + remoteCode;
+        peerCodeInput.disabled = true;
+        connectBtn.textContent = t("disconnectBtn");
+        connectBtn.classList.add("disconnect-mode");
+      } else if (isConnectingPeer) {
+        statusPill.className = "status-pill connecting-peer";
+        statusText.textContent = t("statusLinking");
         peerCodeInput.disabled = true;
         connectBtn.textContent = t("disconnectBtn");
         connectBtn.classList.add("disconnect-mode");
@@ -1065,7 +1089,7 @@
       updateConnectionUI();
     };
 
-    // Компактный MQTT 3.1.1 поверх чистого WebSocket
+    // Компактный MQTT 3.1.1 поверх чистого WebSocket с корректной разборкой склеенных фреймов
     function encodeVarInt(num) {
       const bytes = [];
       do {
@@ -1103,8 +1127,20 @@
       return new Uint8Array([0x30, ...remLen, ...tBytes, ...mBytes]);
     }
 
+    function flushSignalQueue() {
+      if (!mqttReady || !ws || ws.readyState !== WebSocket.OPEN) return;
+      while (pendingSignalQueue.length > 0) {
+        const item = pendingSignalQueue.shift();
+        const topic = CHANNEL_PREFIX + item.targetCode;
+        ws.send(buildPublishPacket(topic, JSON.stringify({ from: myCode, ...item.obj })));
+      }
+    }
+
     function sendSignal(targetCode, obj) {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!mqttReady || !ws || ws.readyState !== WebSocket.OPEN) {
+        pendingSignalQueue.push({ targetCode, obj });
+        return;
+      }
       const topic = CHANNEL_PREFIX + targetCode;
       ws.send(buildPublishPacket(topic, JSON.stringify({ from: myCode, ...obj })));
     }
@@ -1112,15 +1148,22 @@
     let pingInterval = null;
 
     function initBroker() {
+      clearTimeout(autoReconnectTimer);
       if (ws) {
-        try { ws.close(); } catch (_) {}
+        try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (_) {}
       }
       clearInterval(pingInterval);
       mqttReady = false;
       updateConnectionUI();
 
       const url = BROKERS[brokerIndex % BROKERS.length];
-      ws = new WebSocket(url, "mqtt");
+      try {
+        ws = new WebSocket(url, "mqtt");
+      } catch (_) {
+        brokerIndex++;
+        autoReconnectTimer = setTimeout(initBroker, 1500);
+        return;
+      }
       ws.binaryType = "arraybuffer";
 
       const connectTimeout = setTimeout(() => {
@@ -1128,52 +1171,68 @@
           brokerIndex++;
           initBroker();
         }
-      }, 4500);
+      }, 4000);
 
       ws.onopen = () => {
-        ws.send(buildConnectPacket("bm_" + myCode + "_" + Math.random().toString(36).slice(2, 6)));
+        ws.send(buildConnectPacket("bm_" + myCode + "_" + Math.random().toString(36).slice(2, 7)));
       };
 
       ws.onmessage = (ev) => {
         const buf = new Uint8Array(ev.data);
-        const type = buf[0] >> 4;
-        if (type === 2) {
-          clearTimeout(connectTimeout);
-          mqttReady = true;
-          ws.send(buildSubscribePacket(CHANNEL_PREFIX + myCode));
-          updateConnectionUI();
+        let offset = 0;
 
-          pingInterval = setInterval(() => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-              ws.send(new Uint8Array([0xc0, 0x00]));
-            }
-          }, 25000);
-
-          // Автоподключение по ?to=XXXXXX из QR-кода
-          const params = new URLSearchParams(location.search);
-          const autoTo = params.get("to");
-          if (autoTo && /^\d{6}$/.test(autoTo) && autoTo !== myCode && !isConnected) {
-            history.replaceState({}, "", location.pathname);
-            peerCodeInput.value = autoTo;
-            startConnection(autoTo);
-          }
-        } else if (type === 3) {
-          let pos = 1;
+        while (offset < buf.length) {
+          const header = buf[offset];
+          const type = header >> 4;
+          let pos = offset + 1;
           let multiplier = 1;
-          let value = 0;
+          let remLen = 0;
           let encodedByte = 0;
+
           do {
+            if (pos >= buf.length) return;
             encodedByte = buf[pos++];
-            value += (encodedByte & 127) * multiplier;
+            remLen += (encodedByte & 127) * multiplier;
             multiplier *= 128;
           } while ((encodedByte & 128) !== 0);
 
-          const topicLen = (buf[pos] << 8) | buf[pos + 1];
-          pos += 2 + topicLen;
-          const payloadStr = new TextDecoder().decode(buf.slice(pos));
-          try {
-            handleSignal(JSON.parse(payloadStr));
-          } catch (_) {}
+          const packetEnd = pos + remLen;
+          if (packetEnd > buf.length) break;
+
+          if (type === 2) {
+            clearTimeout(connectTimeout);
+            mqttReady = true;
+            ws.send(buildSubscribePacket(CHANNEL_PREFIX + myCode));
+            updateConnectionUI();
+            flushSignalQueue();
+
+            clearInterval(pingInterval);
+            pingInterval = setInterval(() => {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(new Uint8Array([0xc0, 0x00]));
+              }
+            }, 20000);
+
+            // Автоподключение по ?to=XXXXXX из QR-кода
+            const params = new URLSearchParams(location.search);
+            const autoTo = params.get("to");
+            if (autoTo && /^\d{6}$/.test(autoTo) && autoTo !== myCode && !isConnected && !isConnectingPeer) {
+              history.replaceState({}, "", location.pathname);
+              peerCodeInput.value = autoTo;
+              startConnection(autoTo);
+            }
+          } else if (type === 3) {
+            const qos = (header >> 1) & 0x03;
+            const topicLen = (buf[pos] << 8) | buf[pos + 1];
+            let payloadStart = pos + 2 + topicLen;
+            if (qos > 0) payloadStart += 2;
+            const payloadStr = new TextDecoder().decode(buf.slice(payloadStart, packetEnd));
+            try {
+              handleSignal(JSON.parse(payloadStr));
+            } catch (_) {}
+          }
+
+          offset = packetEnd;
         }
       };
 
@@ -1184,9 +1243,12 @@
       };
 
       ws.onclose = () => {
+        clearTimeout(connectTimeout);
         clearInterval(pingInterval);
         mqttReady = false;
         updateConnectionUI();
+        brokerIndex++;
+        autoReconnectTimer = setTimeout(initBroker, 2000);
       };
     }
 
@@ -1195,28 +1257,73 @@
       initBroker();
     };
 
-    // WebRTC соединение между двумя устройствами
+    // WebRTC с поддержкой STUN + TURN для обхода мобильного CGNAT / Symmetric NAT
     const RTC_CFG = {
+      iceCandidatePoolSize: 4,
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun.relay.metered.ca:80" },
+        {
+          urls: "turn:standard.relay.metered.ca:80",
+          username: "e8dd65b92f6dde4314a35361",
+          credential: "1uDXhnTpSq99817y"
+        },
+        {
+          urls: "turn:standard.relay.metered.ca:80?transport=tcp",
+          username: "e8dd65b92f6dde4314a35361",
+          credential: "1uDXhnTpSq99817y"
+        },
+        {
+          urls: "turn:standard.relay.metered.ca:443",
+          username: "e8dd65b92f6dde4314a35361",
+          credential: "1uDXhnTpSq99817y"
+        },
+        {
+          urls: "turns:standard.relay.metered.ca:443?transport=tcp",
+          username: "e8dd65b92f6dde4314a35361",
+          credential: "1uDXhnTpSq99817y"
+        }
       ]
     };
+
+    async function flushPendingIce() {
+      if (!pc || !remoteDescSet) return;
+      while (pendingIceCandidates.length > 0) {
+        const cand = pendingIceCandidates.shift();
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (_) {}
+      }
+    }
 
     function createPeerConnection(targetCode) {
       closePeerConnection(false);
       remoteCode = targetCode;
+      isConnectingPeer = true;
+      remoteDescSet = false;
+      pendingIceCandidates = [];
+      updateConnectionUI();
+
+      clearTimeout(peerConnectTimer);
+      peerConnectTimer = setTimeout(() => {
+        if (!isConnected && isConnectingPeer) {
+          closePeerConnection(false);
+          showToast(t("peerTimeoutToast"));
+        }
+      }, 18000);
+
       pc = new RTCPeerConnection(RTC_CFG);
 
       pc.onicecandidate = (e) => {
-        if (e.candidate) {
+        if (e.candidate && remoteCode) {
           sendSignal(remoteCode, { type: "ice", candidate: e.candidate });
         }
       };
 
       pc.onconnectionstatechange = () => {
         if (!pc) return;
-        if (pc.connectionState === "disconnected" || pc.connectionState === "failed" || pc.connectionState === "closed") {
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") {
           closePeerConnection(true);
         }
       };
@@ -1231,6 +1338,8 @@
       dc.binaryType = "arraybuffer";
 
       dc.onopen = () => {
+        clearTimeout(peerConnectTimer);
+        isConnectingPeer = false;
         isConnected = true;
         updateConnectionUI();
       };
@@ -1257,23 +1366,27 @@
     }
 
     function closePeerConnection(notifyUser) {
+      clearTimeout(peerConnectTimer);
       const prevTarget = remoteCode;
       if (notifyUser && prevTarget) {
         sendSignal(prevTarget, { type: "bye" });
       }
       if (dc) {
-        try { dc.close(); } catch (_) {}
+        try { dc.onclose = null; dc.close(); } catch (_) {}
         dc = null;
       }
       if (pc) {
-        try { pc.close(); } catch (_) {}
+        try { pc.onconnectionstatechange = null; pc.close(); } catch (_) {}
         pc = null;
       }
-      const wasConnected = isConnected;
+      const wasActive = isConnected || isConnectingPeer;
       isConnected = false;
+      isConnectingPeer = false;
+      remoteDescSet = false;
+      pendingIceCandidates = [];
       remoteCode = null;
       updateConnectionUI();
-      if (notifyUser && wasConnected) {
+      if (notifyUser && wasActive) {
         showToast(t("disconnectedToast"));
       }
     }
@@ -1285,15 +1398,23 @@
         if (isConnected) return;
         createPeerConnection(msg.from);
         await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        remoteDescSet = true;
+        await flushPendingIce();
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         sendSignal(msg.from, { type: "answer", sdp: answer });
       } else if (msg.type === "answer" && pc && msg.from === remoteCode) {
         await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-      } else if (msg.type === "ice" && pc && msg.from === remoteCode) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-        } catch (_) {}
+        remoteDescSet = true;
+        await flushPendingIce();
+      } else if (msg.type === "ice" && pc && msg.from === remoteCode && msg.candidate) {
+        if (remoteDescSet) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+          } catch (_) {}
+        } else {
+          pendingIceCandidates.push(msg.candidate);
+        }
       } else if (msg.type === "bye" && msg.from === remoteCode) {
         closePeerConnection(true);
       }
@@ -1301,7 +1422,7 @@
 
     // Кнопка Соединить / Отключиться
     connectBtn.onclick = () => {
-      if (isConnected) {
+      if (isConnected || isConnectingPeer) {
         closePeerConnection(true);
       } else {
         const val = peerCodeInput.value.replace(/\D/g, "").slice(0, 6);
@@ -1310,13 +1431,13 @@
     };
 
     peerCodeInput.addEventListener("input", () => {
-      if (!isConnected) {
+      if (!isConnected && !isConnectingPeer) {
         peerCodeInput.value = peerCodeInput.value.replace(/\D/g, "").slice(0, 6);
       }
     });
 
     peerCodeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !isConnected) {
+      if (e.key === "Enter" && !isConnected && !isConnectingPeer) {
         connectBtn.click();
       }
     });
@@ -1590,6 +1711,18 @@
         fObj.ui.metaEl.textContent = `${pct}% ${speed ? "• " + speed : ""} • ${formatSize(fObj.size)}`;
       }
     }
+
+    // Автоматическое переподключение при возврате вкладки или смене сети (Wi-Fi <-> LTE)
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && (!ws || ws.readyState !== WebSocket.OPEN)) {
+        initBroker();
+      }
+    });
+    window.addEventListener("online", () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        initBroker();
+      }
+    });
 
     // Запуск сети при открытии страницы
     initBroker();
