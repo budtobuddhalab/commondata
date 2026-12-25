@@ -243,11 +243,31 @@
 
    function softenExistingColors(nodes) {
     let changed = false;
-    nodes.forEach(node => {
-     if (node.color) {
-      const lower = node.color.toLowerCase();
-      if (LEGACY_COLOR_MAP[lower]) { node.color = LEGACY_COLOR_MAP[lower]; changed = true; }
+    const parseHexRgb = (hex) => {
+     if (!hex || typeof hex !== 'string' || hex.charAt(0) !== '#') return null;
+     const clean = hex.slice(1);
+     const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+     const num = parseInt(full, 16);
+     return Number.isNaN(num) || full.length !== 6 ? null : { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    };
+    const localPalette = COLORS.map(c => ({ hex: c, rgb: parseHexRgb(c) }));
+    nodes.forEach((node, idx) => {
+     if (!node.color) { node.color = COLORS[idx % COLORS.length]; changed = true; return; }
+     const lower = node.color.toLowerCase();
+     if (COLORS.includes(lower)) return;
+     if (LEGACY_COLOR_MAP[lower]) { node.color = LEGACY_COLOR_MAP[lower]; changed = true; return; }
+     const rgb = parseHexRgb(lower);
+     if (rgb) {
+      let bestHex = COLORS[0], bestDist = Infinity;
+      localPalette.forEach(p => {
+       const dist = (rgb.r - p.rgb.r) ** 2 + (rgb.g - p.rgb.g) ** 2 + (rgb.b - p.rgb.b) ** 2;
+       if (dist < bestDist) { bestDist = dist; bestHex = p.hex; }
+      });
+      node.color = bestHex;
+     } else {
+      node.color = COLORS[idx % COLORS.length];
      }
+     changed = true;
     });
     return changed;
    }
