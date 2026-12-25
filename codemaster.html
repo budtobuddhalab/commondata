@@ -1406,11 +1406,16 @@ syntaxCheck = validateGeneratedJavaScript(candidateCode);
 }
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
+const hasLeftoverMarkers = candidateCode.split("\n").some(line => ["<<<SEARCH", ">>>", "==="].includes(line.trim()));
 const removalContext = [prompt, ...chat.messages.filter(m => m.role === "user").slice(-3).map(m => m.text || "")].join("\n");
 const lostAnchors = findUnrequestedRemovals(originalFullCode, candidateCode, removalContext);
-if (syntaxCheck.ok && lostAnchors.length === 0) {
+if (syntaxCheck.ok && !hasLeftoverMarkers && lostAnchors.length === 0) {
 applyCodeToChat(chat, candidateCode);
 logMsg.text = `Готово! ${modelConfig.label} точечно обновил код и прошёл проверку синтаксиса (применено правок: ${patchRes.appliedCount}).`;
+} else if (hasLeftoverMarkers) {
+applyCodeToChat(chat, originalFullCode, false);
+logMsg.text = `Правка отклонена: модель оставила внутри кода технические маркеры замены. Исходный код сохранён без изменений.`;
+showToast("Правка отклонена из-за технических маркеров — исходный код сохранён.");
 } else if (syntaxCheck.ok) {
 applyCodeToChat(chat, originalFullCode, false);
 logMsg.text = `Сторож удалений: правка отклонена — пропали элементы, об удалении которых не просили (${lostAnchors.join(", ")}). Исходный код сохранён без изменений.`;
