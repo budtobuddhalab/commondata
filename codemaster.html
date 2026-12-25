@@ -473,10 +473,12 @@ function loadActiveChatToUI() {
 const chat = getActiveChat();
 if (!chat) return;
 if (!Array.isArray(chat.attachments)) chat.attachments = [];
+if (Array.isArray(chat.messages)) chat.messages.forEach(msg => { if (msg.feedbackEditing) msg.feedbackEditing = false; });
 pendingFiles = chat.attachments;
 userPromptInput.value = chat.draftPrompt || "";
 renderAttachedFiles();
 renderMessages(chat.messages);
+
 nppTextarea.value = chat.code || "";
 updateEditorVisuals();
 performSearch();
@@ -559,7 +561,9 @@ badge.textContent = getMessageAuthorTitle(m);
 authorRow.appendChild(badge);
 div.appendChild(authorRow);
 const contentWrap = document.createElement("div");
+contentWrap.className = "msg-content-wrap";
 renderSingleMessageContent(contentWrap, m);
+
 div.appendChild(contentWrap);
 
 // Добавляем панель оценки под сообщением ИИ
@@ -598,9 +602,9 @@ extraContainer.className = "feedback-extra";
 extraContainer.style.display = "none";
 extraContainer.style.flexBasis = "100%";
 extraContainer.style.marginTop = "6px";
-extraContainer.style.display = "flex";
 extraContainer.style.flexWrap = "wrap";
 extraContainer.style.gap = "6px";
+
 
 // Создаем кнопки в зависимости от типа оценки
 if (m.feedback === "like") {
@@ -740,10 +744,18 @@ await dbSaveSetting("learnedPreferences", learnedPreferences);
 async function handleFeedbackClick(m, type) {
 const chat = getActiveChat();
 if (!chat) return;
-if (m.feedback !== type) { m.feedback = type; m.feedbackComment = ""; }
-if (!m.feedbackComment) {
-await addLearnedRule(type === "like" ? FEEDBACK_BASE_LIKE : FEEDBACK_BASE_DISLIKE, [type === "like" ? FEEDBACK_BASE_DISLIKE : FEEDBACK_BASE_LIKE]);
+const dropList = [type === "like" ? FEEDBACK_BASE_DISLIKE : FEEDBACK_BASE_LIKE];
+if (m.feedback !== type) {
+if (m.feedbackComment) {
+const oldRule = FEEDBACK_RULES[m.feedbackComment] || ("Пожелание пользователя: " + m.feedbackComment.slice(0, 120));
+dropList.push(oldRule);
 }
+m.feedback = type; m.feedbackComment = ""; m.feedbackEditing = false;
+}
+if (!m.feedbackComment) {
+await addLearnedRule(type === "like" ? FEEDBACK_BASE_LIKE : FEEDBACK_BASE_DISLIKE, dropList);
+}
+
 await dbSaveChat(chat);
 const keepScroll = chatMessages.scrollTop;
 renderMessages(chat.messages);
@@ -1206,7 +1218,8 @@ chat.lastSentCode = currentCode; chat.codeDirty = false;
 setGeneratingState(true, false, `${chatModelCfg.label} отвечает...`);
 const result = await streamSinglePass({
 model: chatModelCfg.id, maxTokens: chatModelCfg.maxTokens, useStreamOptions: chatModelCfg.useStreamOptions, thinkingMode: chatModelCfg.thinkingMode, systemPrompt: combinedSystem, messagesPayload: historyForApi, signal: abortController.signal,
-onChunk: (partial) => { replyMsg.text = partial; if (chat.id !== activeChatId) return; const lastBubble = chatMessages.lastElementChild; if (lastBubble && lastBubble.children[1]) { renderSingleMessageContent(lastBubble.children[1], replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; } }
+onChunk: (partial) => { replyMsg.text = partial; if (chat.id !== activeChatId) return; const lastBubble = chatMessages.lastElementChild; const targetWrap = lastBubble && lastBubble.querySelector(".msg-content-wrap"); if (targetWrap) { renderSingleMessageContent(targetWrap, replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; } }
+
 });
 replyMsg.text = result.text || "(Пустой ответ)";
 await recordUsage(chatModelCfg.billingKey, result.promptTokens, result.completionTokens);
@@ -1422,7 +1435,8 @@ await dbSaveSetting("learnedPreferences", "");
 document.getElementById("learnedPreferencesTextarea").value = "";
 for (const c of chats) {
 let changed = false;
-c.messages.forEach(msg => { if (msg.feedback || msg.feedbackComment) { delete msg.feedback; delete msg.feedbackComment; changed = true; } });
+c.messages.forEach(msg => { if (msg.feedback || msg.feedbackComment || msg.feedbackEditing) { delete msg.feedback; delete msg.feedbackComment; delete msg.feedbackEditing; changed = true; } });
+
 if (changed) await dbSaveChat(c);
 }
 const activeChat = getActiveChat();
