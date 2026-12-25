@@ -480,10 +480,12 @@ userPromptInput.value = chat.draftPrompt || "";
 renderAttachedFiles();
 renderMessages(chat.messages);
 
+codeSearchInput.value = "";
 nppTextarea.value = chat.code || "";
 updateEditorVisuals();
 performSearch();
 switchMode(chat.viewMode || "code");
+
 refreshBusyUI();
 if (!isActiveChatBusy()) statusText.textContent = "Готово.";
 }
@@ -1099,8 +1101,9 @@ imageFiles.forEach(imgObj => imagePartsForCurrentTurn.push({ type: "image_url", 
 extractedImagesText = `\n[Пользователь прикрепил изображения: ${imageFiles.map(i => i.name).join(", ")}]`;
 } else {
 for (const imgObj of imageFiles) {
-statusText.textContent = `DeepSeek считывает картинку «${imgObj.name}»...`;
+if (chat.id === activeChatId) statusText.textContent = `DeepSeek считывает картинку «${imgObj.name}»...`;
 const visionRes = await streamSinglePass({ model: CHAT_MODELS.dsChat.id, maxTokens: 2048, useStreamOptions: true, thinkingMode: "disabled", systemPrompt: "Кратко и точно перепиши весь текст и ключевые детали интерфейса с прикреплённого изображения без лишней воды.", messagesPayload: [{ role: "user", content: [{ type: "text", text: "Извлеки текст и суть с этого изображения:" }, { type: "image_url", image_url: { url: imgObj.dataUrl } }] }], signal: signal, onChunk: () => {} });
+
 await recordUsage("dsChat", visionRes.promptTokens, visionRes.completionTokens);
 extractedImagesText += `\n\n--- РАСПОЗНАННЫЙ ТЕКСТ С ИЗОБРАЖЕНИЯ «${imgObj.name}» ---\n${visionRes.text || ""}`;
 }
@@ -1239,9 +1242,14 @@ fetchProxyBalance(true);
 } catch (err) {
 const lastMsg = chat.messages[chat.messages.length - 1];
 if (lastMsg && lastMsg.role !== "user") {
-if (err.name === "AbortError") { lastMsg.text = (lastMsg.text || "") + "\n[Остановлено пользователем]"; showToast("Генерация остановлена."); }
+if (err.name === "AbortError") {
+if (!lastMsg.text || !lastMsg.text.trim()) chat.messages.pop();
+else lastMsg.text = lastMsg.text + "\n[Остановлено пользователем]";
+if (chat.id === activeChatId) showToast("Генерация остановлена.");
+}
 else lastMsg.text = `Ошибка (${chatModelCfg.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
+
 } finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
 });
 runClaudeBtn.addEventListener("click", async () => {
