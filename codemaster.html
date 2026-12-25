@@ -1099,8 +1099,10 @@ if (filesSnapshot.length === 0) return { textDocsExtra: "", imagePartsForCurrent
 const textFiles = filesSnapshot.filter(f => f.type !== "image"), imageFiles = filesSnapshot.filter(f => f.type === "image");
 const textDocsExtra = textFiles.length ? textFiles.map(f => `\n\n--- СОДЕРЖИМОЕ ПРИКРЕПЛЁННОГО ФАЙЛА «${f.name}» ---\n${f.content}`).join("") : "";
 const docNames = textFiles.map(f => f.name), imageSnapshots = imageFiles.map(f => ({ name: f.name, dataUrl: f.dataUrl }));
-pendingFiles.length = 0; chat.attachments = []; renderAttachedFiles(); await dbSaveChat(chat);
+chat._lastConsumedAttachments = filesSnapshot;
+pendingFiles.length = 0; chat.attachments = []; if (chat.id === activeChatId) renderAttachedFiles(); await dbSaveChat(chat);
 let extractedImagesText = "";
+
 const imagePartsForCurrentTurn = [];
 if (imageFiles.length > 0) {
 if (supportsImages) {
@@ -1256,8 +1258,13 @@ if (chat.id === activeChatId) showToast("Генерация остановлен
 }
 else lastMsg.text = `Ошибка (${chatModelCfg.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
+if (Array.isArray(chat._lastConsumedAttachments) && chat._lastConsumedAttachments.length > 0) {
+chat.attachments = [...chat._lastConsumedAttachments, ...(chat.attachments || [])];
+if (chat.id === activeChatId) { pendingFiles = chat.attachments; renderAttachedFiles(); }
+}
 
-} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
+} finally { delete chat._lastConsumedAttachments; renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
+
 });
 runClaudeBtn.addEventListener("click", async () => {
 if (isActiveChatBusy()) return;
@@ -1456,7 +1463,12 @@ showToast("Генерация остановлена.");
 }
  else logMsg.text = `Ошибка (${modelConfig.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
-} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
+if (Array.isArray(chat._lastConsumedAttachments) && chat._lastConsumedAttachments.length > 0) {
+chat.attachments = [...chat._lastConsumedAttachments, ...(chat.attachments || [])];
+if (chat.id === activeChatId) { pendingFiles = chat.attachments; renderAttachedFiles(); }
+}
+} finally { delete chat._lastConsumedAttachments; renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
+
 });
 userPromptInput.addEventListener("input", () => {
 const chat = getActiveChat();
