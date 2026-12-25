@@ -1260,7 +1260,24 @@ if (!chat) return;
 const modelKey = selectedCodeModel, modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.claude;
 const originalFullCode = nppTextarea.value || "";
 const existingCode = originalFullCode.trim(), isPatchMode = existingCode.length > 0;
+const hasAttachments = Array.isArray(pendingFiles) && pendingFiles.length > 0;
+const hasUserHistory = chat.messages.some(m => m.role === "user" && (m.text || "").trim().length > 0);
+if (!prompt && !hasAttachments && !isPatchMode && !hasUserHistory) {
+showToast("Сначала опишите задачу в поле ввода или прикрепите файл.");
+userPromptInput.focus();
+return;
+}
+if (!prompt && !hasAttachments && isPatchMode) {
+const lastUserIdx = chat.messages.map(m => m.role).lastIndexOf("user");
+const lastLogIdx = chat.messages.map(m => m.role).lastIndexOf("claude-log");
+if (lastUserIdx <= lastLogIdx) {
+showToast("Напишите в поле ввода, что именно нужно изменить в коде.");
+userPromptInput.focus();
+return;
+}
+}
 userPromptInput.value = ""; chat.draftPrompt = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+
 
 const setGeneratingState = (busy, codeGen, status) => setChatGenerating(chat, busy, codeGen, status);
 setGeneratingState(true, true, `${modelConfig.label} готовит код...`);
@@ -1307,6 +1324,8 @@ conversation.push({ role: "assistant", content: passResult.text });
 conversation.push({ role: "user", content: "Продолжи строго с места обрыва без повторений и без обёрток ```." });
 } else break;
 }
+rawModelOutput = stripMarkdownFences(rawModelOutput);
+
 if (!isResponseActualCodeOrPatch(rawModelOutput, isPatchMode)) {
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
@@ -1329,8 +1348,9 @@ renderMessages(chat.messages);
 const failedList = patchRes.failedBlocks.map((b, i) => `Блок №${i + 1}:\n<<<SEARCH\n${b.search}\n===\n${b.replace}\n>>>`).join("\n\n");
 const retryPrompt = `При применении твоих правок несколько блоков не совпали с текущим кодом дословно:\n\n${failedList}\n\nАктуальный код (в нём уже применены остальные совпавшие блоки):\n${patchRes.updatedCode}\n\nВыдай ТОЛЬКО исправленные блоки <<<SEARCH ... === ... >>> для этих же правок, скопировав SEARCH дословно из актуального кода. Ничего больше не добавляй и не меняй.`;
 const retryRes = await streamSinglePass({
-model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: SYSTEM_ROLE_CODER_PATCH, messagesPayload: [{ role: "user", content: retryPrompt }], signal: abortController.signal, onChunk: () => {}
+model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: combinedSystem, messagesPayload: [{ role: "user", content: retryPrompt }], signal: abortController.signal, onChunk: () => {}
 });
+
 totalInTokens += retryRes.promptTokens; totalOutTokens += retryRes.completionTokens;
 const retryPatch = applySearchReplaceBlocks(patchRes.updatedCode, retryRes.text);
 patchRes = (retryPatch.failedCount === 0 && retryPatch.appliedCount > 0)
@@ -1353,8 +1373,9 @@ logMsg.text = `Обнаружена ошибка синтаксиса (${syntaxC
 renderMessages(chat.messages);
 const fixPrompt = `После внесения твоих правок автоматическая проверка JavaScript обнаружила критическую ошибку синтаксиса:\n${syntaxCheck.error}\n\nТекущий код с этой ошибкой:\n${candidateCode}\n\nВыдай ТОЛЬКО точечный блок замены <<<SEARCH ... === ... >>>, который исправляет эту ошибку (например, удаляет дублирующее объявление const/let или закрывает скобку).`;
 const fixRes = await streamSinglePass({
-model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: SYSTEM_ROLE_CODER_PATCH, messagesPayload: [{ role: "user", content: fixPrompt }], signal: abortController.signal, onChunk: () => {}
+model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: combinedSystem, messagesPayload: [{ role: "user", content: fixPrompt }], signal: abortController.signal, onChunk: () => {}
 });
+
 totalInTokens += fixRes.promptTokens; totalOutTokens += fixRes.completionTokens;
 const fixPatch = applySearchReplaceBlocks(candidateCode, fixRes.text);
 if (fixPatch.appliedCount > 0) {
@@ -1389,8 +1410,9 @@ logMsg.text = `Обнаружена ошибка синтаксиса (${syntaxC
 renderMessages(chat.messages);
 const fixPrompt = `В сгенерированном коде обнаружена критическая ошибка синтаксиса JavaScript:\n${syntaxCheck.error}\n\nКод:\n${finalCode}\n\nВыдай ТОЛЬКО точечный блок замены <<<SEARCH ... === ... >>> для исправления этой ошибки.`;
 const fixRes = await streamSinglePass({
-model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: SYSTEM_ROLE_CODER_PATCH, messagesPayload: [{ role: "user", content: fixPrompt }], signal: abortController.signal, onChunk: () => {}
+model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: combinedSystem, messagesPayload: [{ role: "user", content: fixPrompt }], signal: abortController.signal, onChunk: () => {}
 });
+
 totalInTokens += fixRes.promptTokens; totalOutTokens += fixRes.completionTokens;
 const fixPatch = applySearchReplaceBlocks(finalCode, fixRes.text);
 if (fixPatch.appliedCount > 0) {
@@ -1408,10 +1430,17 @@ logMsg.text = syntaxCheck.ok
 } catch (err) {
 if (logMsg) {
 if (err.name === "AbortError") {
+const partialWritten = (nppTextarea.value || "").trim();
+if (!isPatchMode && partialWritten.length > 0) {
+applyCodeToChat(chat, nppTextarea.value, true);
+logMsg.text = "Генерация остановлена — написанный фрагмент сохранён как черновик в правом окне.";
+} else {
 applyCodeToChat(chat, originalFullCode, false);
 logMsg.text = "Генерация кода остановлена пользователем — исходный код сохранён.";
+}
 showToast("Генерация остановлена.");
-} else logMsg.text = `Ошибка (${modelConfig.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
+}
+ else logMsg.text = `Ошибка (${modelConfig.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
 } finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
 });
