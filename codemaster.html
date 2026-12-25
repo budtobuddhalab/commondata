@@ -874,8 +874,9 @@ targetChat.attachments.push({ type: "text", name: file.name, content: extractedT
 if (targetChat.id === activeChatId) { pendingFiles = targetChat.attachments; renderAttachedFiles(); }
 await dbSaveChat(targetChat); showToast(`PDF «${file.name}» прикреплён.`);
 } else {
-const textContent = await file.text();
+const textContent = (await file.text()).replace(/\r\n/g, "\n");
 if (looksLikeCodeFile(file.name, textContent)) {
+
 applyCodeToChat(targetChat, textContent, true);
 targetChat.messages.push({ role: "claude-log", authorLabel: "Редактор кода", text: `Загружен файл с кодом «${file.name}» (${textContent.split("\n").length} строк) в правое окно.` });
 if (targetChat.id === activeChatId) renderMessages(targetChat.messages);
@@ -998,6 +999,9 @@ showToast("Окно кода очищено.");
 });
 function stripMarkdownFences(rawText) {
 let text = rawText.trim();
+const openFenceIdx = text.indexOf("```");
+if (openFenceIdx > 0) text = text.slice(openFenceIdx);
+
 const fenceMatch = text.match(/^```[a-zA-Z0-9\-]*\r?\n([\s\S]*?)\r?\n```$/);
 if (fenceMatch) return fenceMatch[1];
 if (text.startsWith("```")) text = text.replace(/^```[a-zA-Z0-9\-]*\r?\n?/, "").replace(/\r?\n?```$/, "");
@@ -1048,16 +1052,19 @@ updateEditorVisuals(); performSearch(false); if (currentMode === "preview") rend
 }
 function validateGeneratedJavaScript(code) {
 if (!code || isPythonCode(code)) return { ok: true };
-const scriptRegex = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
+const scriptRegex = /<script\b(?![^>]*\bsrc\s*=)([^>]*)>([\s\S]*?)<\/script>/gi;
 let match, blockIdx = 0;
 while ((match = scriptRegex.exec(code)) !== null) {
 blockIdx++;
-const jsBody = match[1];
+const attrs = match[1] || "";
+const jsBody = match[2];
 if (!jsBody || !jsBody.trim()) continue;
+if (/\btype\s*=\s*["']module["']/i.test(attrs) || /(^|\n)\s*(import|export)\b/.test(jsBody)) continue;
 try { new Function(jsBody); } catch (err) { return { ok: false, error: `Скрипт #${blockIdx}: ${err.message}` }; }
 }
 return { ok: true };
 }
+
 function isResponseActualCodeOrPatch(rawText, isPatchMode) {
 const clean = stripMarkdownFences(rawText).trim();
 if (!clean) return false;
