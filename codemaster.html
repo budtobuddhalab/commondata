@@ -304,7 +304,8 @@ const SYSTEM_ROLE_CODER_PATCH =
 "Если нужны уточнения у пользователя — задай короткий вопрос обычным текстом БЕЗ блоков <<<SEARCH.";
 const DB_NAME = "KodMasterDB", DB_VERSION = 1, STORE_CHATS = "chats", STORE_SETTINGS = "settings";
 let db = null, chats = [], activeChatId = null, globalRules = "", apiKey = "", currentMode = "code";
-let selectedChatModel = "dsChat", selectedCodeModel = "claude", abortController = null, learnedPreferences = "";
+let selectedChatModel = "dsChat", selectedCodeModel = "claude", learnedPreferences = "";
+const chatTasks = new Map();
 let renameTargetId = null, deleteTargetId = null, searchMatches = [], currentMatchIdx = -1, pendingFiles = [];
 let usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 const apiKeyInput = document.getElementById("apiKeyInput"), saveKeyBtn = document.getElementById("saveKeyBtn"), openRulesBtn = document.getElementById("openRulesBtn"), newChatBtn = document.getElementById("newChatBtn");
@@ -402,7 +403,7 @@ req.onerror = (e) => reject(e.target.error);
 });
 }
 function dbGetAllChats() { return new Promise((resolve, reject) => { const tx = db.transaction(STORE_CHATS, "readonly"); const req = tx.objectStore(STORE_CHATS).getAll(); req.onsuccess = () => resolve(req.result || []); req.onerror = () => reject(req.error); }); }
-function dbSaveChat(chat) { return new Promise((resolve, reject) => { const tx = db.transaction(STORE_CHATS, "readwrite"); const req = tx.objectStore(STORE_CHATS).put(chat); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
+function dbSaveChat(chat) { return new Promise((resolve, reject) => { if (!chats.includes(chat)) { resolve(); return; } const tx = db.transaction(STORE_CHATS, "readwrite"); const req = tx.objectStore(STORE_CHATS).put(chat); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
 function dbDeleteChat(chatId) { return new Promise((resolve, reject) => { const tx = db.transaction(STORE_CHATS, "readwrite"); const req = tx.objectStore(STORE_CHATS).delete(chatId); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
 function dbGetSetting(key) { return new Promise((resolve, reject) => { const tx = db.transaction(STORE_SETTINGS, "readonly"); const req = tx.objectStore(STORE_SETTINGS).get(key); req.onsuccess = () => resolve(req.result ? req.result.value : ""); req.onerror = () => reject(req.error); }); }
 function dbSaveSetting(key, value) { return new Promise((resolve, reject) => { const tx = db.transaction(STORE_SETTINGS, "readwrite"); const req = tx.objectStore(STORE_SETTINGS).put({ key, value }); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
@@ -478,6 +479,8 @@ nppTextarea.value = chat.code || "";
 updateEditorVisuals();
 performSearch();
 if (currentMode === "preview") renderPreview();
+refreshBusyUI();
+if (!isActiveChatBusy()) statusText.textContent = "Готово.";
 }
 function getMessageAuthorTitle(m) {
 if (m.authorLabel) return m.authorLabel;
@@ -526,6 +529,8 @@ richDiv.innerHTML = formatMarkdownToCleanHTML(m.text || "Формулирую о
 container.appendChild(richDiv);
 }
 function renderMessages(messages) {
+const shownChat = getActiveChat();
+if (!shownChat || shownChat.messages !== messages) return;
 chatMessages.innerHTML = "";
 messages.forEach(m => {
 const div = document.createElement("div");
@@ -660,7 +665,37 @@ extraContainer.appendChild(customContainer);
 extraContainer.style.display = "flex";
 }
 
+if (m.feedbackComment && !m.feedbackEditing) {
+const doneLine = document.createElement("div");
+doneLine.style.flexBasis = "100%";
+doneLine.style.marginTop = "6px";
+doneLine.style.display = "flex";
+doneLine.style.alignItems = "center";
+doneLine.style.gap = "6px";
+doneLine.style.fontSize = "12.5px";
+doneLine.style.color = "#5f6368";
+const doneText = document.createElement("span");
+doneText.textContent = "Учтено: " + m.feedbackComment;
+const editFeedbackBtn = document.createElement("button");
+editFeedbackBtn.className = "btn btn-sm";
+editFeedbackBtn.style.padding = "1px 7px";
+editFeedbackBtn.style.fontSize = "12px";
+editFeedbackBtn.textContent = "✎";
+editFeedbackBtn.title = "Изменить комментарий к оценке";
+editFeedbackBtn.addEventListener("click", () => {
+const currentChat = getActiveChat();
+if (!currentChat) return;
+m.feedbackEditing = true;
+const keepScroll = chatMessages.scrollTop;
+renderMessages(currentChat.messages);
+chatMessages.scrollTop = keepScroll;
+});
+doneLine.appendChild(doneText);
+doneLine.appendChild(editFeedbackBtn);
+feedbackPanel.appendChild(doneLine);
+} else {
 feedbackPanel.appendChild(extraContainer);
+}
 div.appendChild(feedbackPanel);
 }
 
@@ -716,6 +751,7 @@ const chat = getActiveChat();
 if (!chat || !comment) return;
 const rule = FEEDBACK_RULES[comment] || ("Пожелание пользователя: " + comment.slice(0, 120));
 m.feedbackComment = comment;
+m.feedbackEditing = false;
 await addLearnedRule(rule, [FEEDBACK_BASE_LIKE, FEEDBACK_BASE_DISLIKE]);
 await dbSaveChat(chat);
 const keepScroll = chatMessages.scrollTop;
@@ -803,37 +839,39 @@ attachedFilesBar.appendChild(pill);
 });
 }
 async function handleIncomingFiles(filesList) {
-const chat = getActiveChat();
-if (!filesList.length || !chat) return;
+const targetChat = getActiveChat();
+if (!filesList.length || !targetChat) return;
 for (const file of filesList) {
 const ext = (file.name || "").split(".").pop().toLowerCase();
 try {
 if (isImageFile(file)) {
-statusText.textContent = `Обрабатываю картинку «${file.name || "Скриншот"}»...`;
+if (targetChat.id === activeChatId && !isActiveChatBusy()) statusText.textContent = `Обрабатываю картинку «${file.name || "Скриншот"}»...`;
 const dataUrl = await processImageFileToDataUrl(file);
 const imgName = file.name && file.name !== "image.png" ? file.name : `Скриншот_${new Date().toLocaleTimeString("ru-RU").replace(/:/g, "-")}.png`;
-pendingFiles.push({ type: "image", name: imgName, dataUrl: dataUrl, extractedText: "" });
-chat.attachments = pendingFiles; renderAttachedFiles(); await dbSaveChat(chat); showToast(`Картинка «${imgName}» прикреплена.`);
+targetChat.attachments.push({ type: "image", name: imgName, dataUrl: dataUrl, extractedText: "" });
+if (targetChat.id === activeChatId) { pendingFiles = targetChat.attachments; renderAttachedFiles(); }
+await dbSaveChat(targetChat); showToast(`Картинка «${imgName}» прикреплена.`);
 } else if (ext === "pdf") {
-statusText.textContent = `Читаю PDF «${file.name}»...`;
+if (targetChat.id === activeChatId && !isActiveChatBusy()) statusText.textContent = `Читаю PDF «${file.name}»...`;
 const extractedText = await extractTextFromPDF(await file.arrayBuffer());
 if (!extractedText) { showToast(`В PDF «${file.name}» не найден текст.`); continue; }
-pendingFiles.push({ type: "text", name: file.name, content: extractedText });
-chat.attachments = pendingFiles; renderAttachedFiles(); await dbSaveChat(chat); showToast(`PDF «${file.name}» прикреплён.`);
+targetChat.attachments.push({ type: "text", name: file.name, content: extractedText });
+if (targetChat.id === activeChatId) { pendingFiles = targetChat.attachments; renderAttachedFiles(); }
+await dbSaveChat(targetChat); showToast(`PDF «${file.name}» прикреплён.`);
 } else {
 const textContent = await file.text();
 if (looksLikeCodeFile(file.name, textContent)) {
-nppTextarea.value = textContent; chat.code = textContent; chat.codeDirty = true;
-updateEditorVisuals(); performSearch(false); if (currentMode === "preview") renderPreview();
-chat.messages.push({ role: "claude-log", authorLabel: "Редактор кода", text: `Загружен файл с кодом «${file.name}» (${textContent.split("\n").length} строк) в правое окно.` });
-renderMessages(chat.messages); await dbSaveChat(chat); showToast(`Код из «${file.name}» загружен в правое окно.`);
+applyCodeToChat(targetChat, textContent, true);
+targetChat.messages.push({ role: "claude-log", authorLabel: "Редактор кода", text: `Загружен файл с кодом «${file.name}» (${textContent.split("\n").length} строк) в правое окно.` });
+renderMessages(targetChat.messages); await dbSaveChat(targetChat); showToast(`Код из «${file.name}» загружен в правое окно.`);
 } else {
-pendingFiles.push({ type: "text", name: file.name, content: textContent });
-chat.attachments = pendingFiles; renderAttachedFiles(); await dbSaveChat(chat); showToast(`Файл «${file.name}» прикреплён.`);
+targetChat.attachments.push({ type: "text", name: file.name, content: textContent });
+if (targetChat.id === activeChatId) { pendingFiles = targetChat.attachments; renderAttachedFiles(); }
+await dbSaveChat(targetChat); showToast(`Файл «${file.name}» прикреплён.`);
 }
 }
 } catch (err) { showToast(`Ошибка чтения «${file.name || "файл"}»: ${err.message}`); }
-finally { statusText.textContent = "Готово."; }
+finally { if (targetChat.id === activeChatId && !isActiveChatBusy()) statusText.textContent = "Готово."; }
 }
 }
 attachFileBtn.addEventListener("click", () => { fileUploadInput.value = ""; fileUploadInput.click(); });
@@ -955,12 +993,37 @@ function applySearchReplaceBlocks(baseCode, modelResponse) {
 const cleanResp = stripMarkdownFences(modelResponse);
 const blockRegex = /<<<SEARCH\r?\n([\s\S]*?)\r?\n===\r?\n([\s\S]*?)\r?\n>>>/g;
 let updatedCode = baseCode, appliedCount = 0, failedCount = 0, match;
+const failedBlocks = [];
 while ((match = blockRegex.exec(cleanResp)) !== null) {
 const searchStr = match[1], replaceStr = match[2];
 if (searchStr.length > 0 && updatedCode.includes(searchStr)) { updatedCode = updatedCode.replace(searchStr, () => replaceStr); appliedCount++; }
-else failedCount++;
+else { failedCount++; failedBlocks.push({ search: searchStr, replace: replaceStr }); }
 }
-return { updatedCode, appliedCount, failedCount };
+return { updatedCode, appliedCount, failedCount, failedBlocks };
+}
+function collectCodeAnchors(code) {
+const anchors = new Map();
+let found;
+const idRe = /\sid\s*=\s*["']([^"']+)["']/g;
+while ((found = idRe.exec(code)) !== null) anchors.set("id:" + found[1], { name: found[1], label: 'id="' + found[1] + '"' });
+const fnRe = /\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g;
+while ((found = fnRe.exec(code)) !== null) anchors.set("fn:" + found[1], { name: found[1], label: "function " + found[1] });
+return anchors;
+}
+function findUnrequestedRemovals(oldCode, newCode, requestText) {
+const before = collectCodeAnchors(oldCode), after = collectCodeAnchors(newCode);
+const text = (requestText || "").toLowerCase().replace(/(^|\s)не\s+\S*?(?:удал|убер|убир|убра|вычист|снес|выкин|сотр|избав)\S*/g, " ");
+if (/(удал|убер|убир|убра|вычист|снес|выкин|сотр|избав)/.test(text)) return [];
+const lost = [];
+before.forEach((info, key) => { if (!after.has(key) && !text.includes(info.name.toLowerCase())) lost.push(info.label); });
+return lost;
+}
+function applyCodeToChat(chat, code, markDirty = true) {
+chat.code = code;
+if (markDirty) chat.codeDirty = true;
+if (chat.id !== activeChatId) return;
+nppTextarea.value = code;
+updateEditorVisuals(); performSearch(false); if (currentMode === "preview") renderPreview();
 }
 function validateGeneratedJavaScript(code) {
 if (!code || isPythonCode(code)) return { ok: true };
@@ -1071,41 +1134,46 @@ if (timedOut) throw new Error("Превышено время ожидания о
 throw err;
 } finally { clearTimeout(firstByteTimer); if (signal) signal.removeEventListener("abort", onExternalAbort); }
 }
-function setGeneratingState(isBusy, isCodeGen = false, customStatus = "") {
-sendDeepSeekBtn.disabled = isBusy; runClaudeBtn.disabled = isBusy; attachFileBtn.disabled = isBusy;
-stopGenBtn.style.display = isBusy ? "inline-flex" : "none";
-canvasSpinner.classList.toggle("active", Boolean(isBusy && isCodeGen));
+function isChatBusy(chatId) { const task = chatTasks.get(chatId); return Boolean(task && task.busy); }
+function isActiveChatBusy() { return isChatBusy(activeChatId); }
+function registerChatTask(chat, abortController) { chatTasks.set(chat.id, { abortController, busy: true, timer: null, startTime: performance.now(), isCodeGen: false, status: "" }); }
+function showTaskStatus(task) {
+const elapsed = (performance.now() - task.startTime) / 1000;
+statusText.textContent = `${task.status || "Модель работает..."} (${elapsed.toFixed(1).replace(".", ",")} сек)`;
+}
+function refreshBusyUI() {
+const task = chatTasks.get(activeChatId);
+const busy = Boolean(task && task.busy);
+sendDeepSeekBtn.disabled = busy; runClaudeBtn.disabled = busy; attachFileBtn.disabled = busy;
+stopGenBtn.style.display = busy ? "inline-flex" : "none";
+canvasSpinner.classList.toggle("active", Boolean(busy && task.isCodeGen));
+if (busy) showTaskStatus(task);
+}
+function setChatGenerating(chat, isBusy, isCodeGen = false, customStatus = "") {
+const task = chatTasks.get(chat.id);
+if (!task) return;
+const isCurrent = chat.id === activeChatId;
 if (isBusy) {
-if (window.generationTimer) clearInterval(window.generationTimer);
-window.generationStartTime = performance.now();
-window.generationTimer = setInterval(() => {
-const elapsed = (performance.now() - window.generationStartTime) / 1000;
-statusText.textContent = `${customStatus || "Модель работает..."} (${elapsed.toFixed(1).replace(".", ",")} сек)`;
-}, 100);
+task.busy = true; task.isCodeGen = isCodeGen; task.status = customStatus; task.startTime = performance.now();
+if (!task.timer) task.timer = setInterval(() => { if (chat.id === activeChatId) showTaskStatus(task); }, 100);
 } else {
-if (window.generationTimer) {
-clearInterval(window.generationTimer);
-window.generationTimer = null;
-const elapsed = (performance.now() - window.generationStartTime) / 1000;
-if (elapsed > 0.1) {
-statusText.textContent = `Готово за ${elapsed.toFixed(1).replace(".", ",")} сек.`;
-} else {
-statusText.textContent = customStatus || "Готово.";
+clearInterval(task.timer);
+const elapsed = (performance.now() - task.startTime) / 1000;
+chatTasks.delete(chat.id);
+if (isCurrent) statusText.textContent = elapsed > 0.1 ? `Готово за ${elapsed.toFixed(1).replace(".", ",")} сек.` : (customStatus || "Готово.");
 }
-} else {
-statusText.textContent = customStatus || "Готово.";
+if (isCurrent) refreshBusyUI();
 }
-}
-}
-stopGenBtn.addEventListener("click", () => { if (abortController) abortController.abort(); });
+stopGenBtn.addEventListener("click", () => { const task = chatTasks.get(activeChatId); if (task) task.abortController.abort(); });
 sendDeepSeekBtn.addEventListener("click", async () => {
-if (abortController) return;
+if (isActiveChatBusy()) return;
 if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
 const prompt = userPromptInput.value.trim(), chat = getActiveChat();
 if ((!prompt && pendingFiles.length === 0) || !chat) return;
 const chatModelCfg = CHAT_MODELS[selectedChatModel] || CHAT_MODELS.dsChat;
 const userDisplayText = prompt || `Проанализируй прикреплённые материалы (${pendingFiles.map(f => f.name).join(", ")}).`;
-userPromptInput.value = ""; abortController = new AbortController();
+userPromptInput.value = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+const setGeneratingState = (busy, codeGen, status) => setChatGenerating(chat, busy, codeGen, status);
 setGeneratingState(true, false, `${chatModelCfg.label} готовит ответ...`);
 try {
 const attData = await consumeAndPrepareAttachments(chat, chatModelCfg.supportsImages, abortController.signal);
@@ -1128,7 +1196,7 @@ chat.lastSentCode = currentCode; chat.codeDirty = false;
 setGeneratingState(true, false, `${chatModelCfg.label} отвечает...`);
 const result = await streamSinglePass({
 model: chatModelCfg.id, maxTokens: chatModelCfg.maxTokens, useStreamOptions: chatModelCfg.useStreamOptions, thinkingMode: chatModelCfg.thinkingMode, systemPrompt: combinedSystem, messagesPayload: historyForApi, signal: abortController.signal,
-onChunk: (partial) => { replyMsg.text = partial; const lastBubble = chatMessages.lastElementChild; if (lastBubble && lastBubble.children[1]) { renderSingleMessageContent(lastBubble.children[1], replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; } }
+onChunk: (partial) => { replyMsg.text = partial; if (chat.id !== activeChatId) return; const lastBubble = chatMessages.lastElementChild; if (lastBubble && lastBubble.children[1]) { renderSingleMessageContent(lastBubble.children[1], replyMsg); chatMessages.scrollTop = chatMessages.scrollHeight; } }
 });
 replyMsg.text = result.text || "(Пустой ответ)";
 await recordUsage(chatModelCfg.billingKey, result.promptTokens, result.completionTokens);
@@ -1139,17 +1207,18 @@ if (lastMsg && lastMsg.role !== "user") {
 if (err.name === "AbortError") { lastMsg.text = (lastMsg.text || "") + "\n[Остановлено пользователем]"; showToast("Генерация остановлена."); }
 else lastMsg.text = `Ошибка (${chatModelCfg.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
-} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); abortController = null; }
+} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
 });
 runClaudeBtn.addEventListener("click", async () => {
-if (abortController) return;
+if (isActiveChatBusy()) return;
 if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
 const prompt = userPromptInput.value.trim(), chat = getActiveChat();
 if (!chat) return;
 const modelKey = selectedCodeModel, modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.claude;
 const originalFullCode = nppTextarea.value || "";
 const existingCode = originalFullCode.trim(), isPatchMode = existingCode.length > 0;
-userPromptInput.value = ""; abortController = new AbortController();
+userPromptInput.value = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+const setGeneratingState = (busy, codeGen, status) => setChatGenerating(chat, busy, codeGen, status);
 setGeneratingState(true, true, `${modelConfig.label} готовит код...`);
 let logMsg = null;
 try {
@@ -1159,7 +1228,7 @@ chat.messages.push({ role: "user", authorLabel: "Вы", text: prompt || `Нап�
 }
 logMsg = { role: "claude-log", authorLabel: "Редактор кода", text: isPatchMode ? `${modelConfig.label} готовит точечные правки кода...` : `${modelConfig.label} пишет новый код в правом окне...` };
 chat.messages.push(logMsg); renderMessages(chat.messages);
-if (currentMode !== "code") switchMode("code");
+if (chat.id === activeChatId && currentMode !== "code") switchMode("code");
 const baseCoderSystem = isPatchMode ? SYSTEM_ROLE_CODER_PATCH : SYSTEM_ROLE_CODER_NEW;
 let combinedSystem = globalRules.trim() ? `${baseCoderSystem}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : baseCoderSystem;
 if (learnedPreferences && learnedPreferences.trim()) combinedSystem += "\n\nУЧТЁННЫЕ ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ ПО ОЦЕНКАМ:\n" + learnedPreferences.trim();
@@ -1183,7 +1252,7 @@ const passResult = await streamSinglePass({
 model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: combinedSystem, messagesPayload: conversation, signal: abortController.signal,
 onChunk: (partialChunk) => {
 const currentStream = partIdx === 0 ? partialChunk : mergeCodeParts(prefixBeforePart, partialChunk);
-if (!isPatchMode && isResponseActualCodeOrPatch(currentStream, false)) { nppTextarea.value = stripMarkdownFences(currentStream); updateEditorVisuals(); nppTextarea.scrollTop = nppTextarea.scrollHeight; nppHighlight.scrollTop = nppTextarea.scrollHeight; nppGutter.scrollTop = nppTextarea.scrollHeight; }
+if (chat.id === activeChatId && !isPatchMode && isResponseActualCodeOrPatch(currentStream, false)) { nppTextarea.value = stripMarkdownFences(currentStream); updateEditorVisuals(); nppTextarea.scrollTop = nppTextarea.scrollHeight; nppHighlight.scrollTop = nppTextarea.scrollHeight; nppGutter.scrollTop = nppTextarea.scrollHeight; }
 }
 });
 totalInTokens += passResult.promptTokens; totalOutTokens += passResult.completionTokens;
@@ -1196,8 +1265,7 @@ conversation.push({ role: "user", content: "Продолжи строго с м�
 if (!isResponseActualCodeOrPatch(rawModelOutput, isPatchMode)) {
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
-nppTextarea.value = originalFullCode;
-updateEditorVisuals();
+applyCodeToChat(chat, originalFullCode, false);
 if (isPatchMode && looksLikeBrokenPatchBlock(rawModelOutput)) {
 logMsg.text = `${modelConfig.label} оборвал блок замены и не дописал его до конца — исходный код справа сохранён. Нажмите «Написать код» ещё раз или выберите Claude.`;
 showToast("Модель не дописала блок замены — код справа не затронут.");
@@ -1209,10 +1277,27 @@ showToast(`${modelConfig.label} задал вопрос в чате — код �
 }
 } else if (isPatchMode) {
 let patchRes = applySearchReplaceBlocks(originalFullCode, rawModelOutput);
+if (patchRes.failedCount > 0) {
+setGeneratingState(true, true, `${modelConfig.label} исправляет несовпавшие блоки...`);
+logMsg.text = `Часть блоков не совпала с кодом (${patchRes.failedCount}) — ${modelConfig.label} делает одну автоматическую попытку исправления...`;
+renderMessages(chat.messages);
+const failedList = patchRes.failedBlocks.map((b, i) => `Блок №${i + 1}:\n<<<SEARCH\n${b.search}\n===\n${b.replace}\n>>>`).join("\n\n");
+const retryPrompt = `При применении твоих правок несколько блоков не совпали с текущим кодом дословно:\n\n${failedList}\n\nАктуальный код (в нём уже применены остальные совпавшие блоки):\n${patchRes.updatedCode}\n\nВыдай ТОЛЬКО исправленные блоки <<<SEARCH ... === ... >>> для этих же правок, скопировав SEARCH дословно из актуального кода. Ничего больше не добавляй и не меняй.`;
+const retryRes = await streamSinglePass({
+model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: SYSTEM_ROLE_CODER_PATCH, messagesPayload: [{ role: "user", content: retryPrompt }], signal: abortController.signal, onChunk: () => {}
+});
+totalInTokens += retryRes.promptTokens; totalOutTokens += retryRes.completionTokens;
+const retryPatch = applySearchReplaceBlocks(patchRes.updatedCode, retryRes.text);
+patchRes = (retryPatch.failedCount === 0 && retryPatch.appliedCount > 0)
+? { updatedCode: retryPatch.updatedCode, appliedCount: patchRes.appliedCount + retryPatch.appliedCount, failedCount: 0, failedBlocks: [] }
+: { updatedCode: originalFullCode, appliedCount: 0, failedCount: patchRes.failedCount, failedBlocks: patchRes.failedBlocks };
+}
 if (patchRes.appliedCount === 0) {
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
-logMsg.text = `${modelConfig.label} не смог применить замену: фрагмент не совпал с текущим кодом. Попробуйте уточнить задачу.`;
+logMsg.text = patchRes.failedCount > 0
+? `Не все блоки правки совпали с кодом даже после повторной попытки (не совпало: ${patchRes.failedCount}). Правка не применена, исходный код сохранён без изменений.`
+: `${modelConfig.label} не смог применить замену: фрагмент не совпал с текущим кодом. Попробуйте уточнить задачу.`;
 } else {
 let candidateCode = patchRes.updatedCode;
 let syntaxCheck = validateGeneratedJavaScript(candidateCode);
@@ -1234,14 +1319,17 @@ syntaxCheck = validateGeneratedJavaScript(candidateCode);
 }
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
-if (syntaxCheck.ok) {
-nppTextarea.value = candidateCode; chat.code = candidateCode; chat.codeDirty = true;
-updateEditorVisuals(); performSearch(false); if (currentMode === "preview") renderPreview();
-const warnSuffix = patchRes.failedCount > 0 ? ` (не совпало блоков: ${patchRes.failedCount})` : "";
-logMsg.text = `Готово! ${modelConfig.label} точечно обновил код и прошёл проверку синтаксиса (применено правок: ${patchRes.appliedCount}${warnSuffix}).`;
+const removalContext = [prompt, ...chat.messages.filter(m => m.role === "user").slice(-3).map(m => m.text || "")].join("\n");
+const lostAnchors = findUnrequestedRemovals(originalFullCode, candidateCode, removalContext);
+if (syntaxCheck.ok && lostAnchors.length === 0) {
+applyCodeToChat(chat, candidateCode);
+logMsg.text = `Готово! ${modelConfig.label} точечно обновил код и прошёл проверку синтаксиса (применено правок: ${patchRes.appliedCount}).`;
+} else if (syntaxCheck.ok) {
+applyCodeToChat(chat, originalFullCode, false);
+logMsg.text = `Сторож удалений: правка отклонена — пропали элементы, об удалении которых не просили (${lostAnchors.join(", ")}). Исходный код сохранён без изменений.`;
+showToast("Правка отклонена: пропали элементы кода — исходный код сохранён.");
 } else {
-nppTextarea.value = originalFullCode; chat.code = originalFullCode;
-updateEditorVisuals();
+applyCodeToChat(chat, originalFullCode, false);
 logMsg.text = `Не удалось применить правку без синтаксической ошибки (${syntaxCheck.error}). Исходный рабочий код сохранён без изменений.`;
 showToast("Правка отклонена из-за ошибки синтаксиса — исходный код сохранён.");
 }
@@ -1267,8 +1355,7 @@ syntaxCheck = validateGeneratedJavaScript(finalCode);
 }
 await recordUsage(modelKey, totalInTokens, totalOutTokens);
 fetchProxyBalance(true);
-nppTextarea.value = finalCode; chat.code = finalCode; chat.codeDirty = true;
-updateEditorVisuals(); performSearch(false); if (currentMode === "preview") renderPreview();
+applyCodeToChat(chat, finalCode);
 logMsg.text = syntaxCheck.ok
 ? `Готово! ${modelConfig.label} записал новый код в правое окно и прошёл проверку синтаксиса (${finalCode.split("\n").length} строк).`
 : `Код записан в правое окно (${finalCode.split("\n").length} строк), но осталась ошибка синтаксиса: ${syntaxCheck.error}.`;
@@ -1276,17 +1363,17 @@ logMsg.text = syntaxCheck.ok
 } catch (err) {
 if (logMsg) {
 if (err.name === "AbortError") {
-nppTextarea.value = originalFullCode; chat.code = originalFullCode; updateEditorVisuals();
+applyCodeToChat(chat, originalFullCode, false);
 logMsg.text = "Генерация кода остановлена пользователем — исходный код сохранён.";
 showToast("Генерация остановлена.");
 } else logMsg.text = `Ошибка (${modelConfig.label}): ` + (err.message || "Ошибка соединения с ProxyAPI");
 }
-} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); abortController = null; }
+} finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
 });
 userPromptInput.addEventListener("keydown", (e) => {
 if (e.key === "Enter" && !e.shiftKey) {
 e.preventDefault();
-if (abortController || sendDeepSeekBtn.disabled) { showToast("Дождитесь окончания текущего ответа или нажмите «Стоп»."); return; }
+if (isActiveChatBusy() || sendDeepSeekBtn.disabled) { showToast("Дождитесь окончания текущего ответа или нажмите «Стоп»."); return; }
 sendDeepSeekBtn.click();
 }
 });
@@ -1330,6 +1417,8 @@ document.getElementById("cancelRenameBtn").addEventListener("click", () => renam
 document.getElementById("closeRenameX").addEventListener("click", () => renameModal.classList.remove("open"));
 document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
 if (deleteTargetId) {
+const runningTask = chatTasks.get(deleteTargetId);
+if (runningTask) runningTask.abortController.abort();
 await dbDeleteChat(deleteTargetId); chats = chats.filter(c => c.id !== deleteTargetId);
 if (chats.length === 0) await createNewChat("Проект №1");
 else if (activeChatId === deleteTargetId) { activeChatId = chats[0].id; await dbSaveSetting("activeChatId", activeChatId); renderTabs(); loadActiveChatToUI(); }
