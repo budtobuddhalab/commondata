@@ -211,9 +211,10 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <div class="toolbar-group">
 <div class="canvas-spinner-wrap" id="canvasSpinner" title="Индикатор работы редактора кода"><div class="canvas-spinner-ring"></div><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M16 14l.7 1.5L18.2 16l-1.5.7L16 18.2l-.7-1.5L13.8 16l1.5-.7z" fill="currentColor" stroke="none"></path></svg></div>
 <div class="segmented-switch">
-<button class="seg-btn active" id="modelClaudeBtn" title="Тяжёлая артиллерия: сложные многошаговые задачи и большие файлы 3000+ строк (~20–30 ₽)">Claude</button>
-<button class="seg-btn" id="modelQwenBtn" title="Быстрые и дешёвые точечные правки в готовом коде (~4–5 ₽)">Qwen3 Coder</button>
-<button class="seg-btn" id="modelKimiBtn" title="Написание больших сложных скриптов и модулей станков с нуля (~11–13 ₽)">Kimi K2.7</button>
+<button class="seg-btn active" id="modelDsCodeBtn" title="Быстрые и дешёвые повседневные правки сразу в нескольких местах (~1–2 ₽)">DeepSeek V4.1</button>
+<button class="seg-btn" id="modelKimiBtn" title="Написание больших сложных скриптов и модулей станков с нуля (~5–7 ₽)">Kimi K2.7</button>
+<button class="seg-btn" id="modelKimiProBtn" title="Тяжёлая артиллерия: сложные пакетные правки в больших файлах со средним уровнем раздумий (~10–13 ₽)">Kimi K3.1 Pro</button>
+
 </div>
 <div class="segmented-switch"><button class="seg-btn active" id="modeCodeBtn">Код</button><button class="seg-btn" id="modePreviewBtn">Предпросмотр</button></div>
 </div>
@@ -239,9 +240,10 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 <span class="stat-chip" id="lastActionStat">Последнее: <strong>0 ед. (0,00 ₽)</strong></span>
 <span class="stat-chip" id="totalDsChatStat">DeepSeek: <strong>0,00 ₽</strong></span>
 <span class="stat-chip" id="totalHaikuStat">Haiku 5.5: <strong>0,00 ₽</strong></span>
-<span class="stat-chip" id="totalQwenStat">Qwen3: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalDsCodeStat">DS Код: <strong>0,00 ₽</strong></span>
 <span class="stat-chip" id="totalKimiStat">Kimi 2.7: <strong>0,00 ₽</strong></span>
-<span class="stat-chip" id="totalClaudeStat">Claude: <strong>0,00 ₽</strong></span>
+<span class="stat-chip" id="totalKimiProStat">Kimi 3.1: <strong>0,00 ₽</strong></span>
+
 <button class="mini-icon-btn" id="resetStatsBtn" title="Обнулить накопительные счётчики">↺</button>
 <span class="stat-chip balance-chip" id="balanceStat">Остаток: <strong id="balanceValue">—</strong><button class="mini-icon-btn" id="refreshBalanceBtn" title="Обновить остаток ProxyAPI">↻</button></span>
 </div>
@@ -267,15 +269,16 @@ haiku: { id: "anthropic/claude-haiku-5-5", label: "Claude Haiku 5.5", billingKey
 const MODEL_PRICES = {
 dsChat: { inputPerM: 26, outputPerM: 100, label: "DeepSeek" },
 haiku: { inputPerM: 30, outputPerM: 150, label: "Claude Haiku 5.5" },
-qwen: { inputPerM: 62.11, outputPerM: 210.53, label: "Qwen3 Coder" },
+dsCode: { inputPerM: 26, outputPerM: 100, label: "DeepSeek V4.1" },
 kimi: { inputPerM: 165, outputPerM: 675, label: "Kimi K2.7" },
-claude: { inputPerM: 500, outputPerM: 2500, label: "Claude" }
+kimiPro: { inputPerM: 273.68, outputPerM: 1368.42, label: "Kimi K3.1 Pro" }
 };
 const CODE_MODELS = {
-claude: { id: "anthropic/claude-sonnet-5-5", label: "Claude", cssRole: "claudeChat", supportsImages: true, useStreamOptions: false, maxTokens: 64000, thinkingMode: "medium" },
-qwen: { id: "qwen/qwen3-coder", label: "Qwen3 Coder", cssRole: "qwenChat", supportsImages: false, useStreamOptions: true, maxTokens: 65536, thinkingMode: "none" },
-kimi: { id: "moonshotai/kimi-k2.7-code", label: "Kimi K2.7", cssRole: "kimiChat", supportsImages: true, useStreamOptions: true, maxTokens: 65536, thinkingMode: "medium" }
+dsCode: { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1", cssRole: "dsCodeChat", supportsImages: true, useStreamOptions: true, maxTokens: 65536, thinkingMode: "medium" },
+kimi: { id: "moonshotai/kimi-k2.7-code", label: "Kimi K2.7", cssRole: "kimiChat", supportsImages: true, useStreamOptions: true, maxTokens: 65536, thinkingMode: "medium" },
+kimiPro: { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro", cssRole: "kimiProChat", supportsImages: true, useStreamOptions: true, maxTokens: 65536, thinkingMode: "medium" }
 };
+
 const SYSTEM_ROLE_CHAT =
 "Ты — ассистент в веб-приложении КодМастер. " +
 "ФОРМАТ ОТВЕТА ПО УМОЛЧАНИЮ: начинай сразу с главного вывода (без вступлений и оправданий), отвечай тезисно, сжато, по делу и простым человеческим языком (5–7 коротких пунктов без воды). Развёрнутый, подробный ответ давай ТОЛЬКО когда пользователь прямо просит об этом («подробно», «распиши детально», «объясни целиком»). " +
@@ -305,22 +308,23 @@ const SYSTEM_ROLE_CODER_PATCH =
 "Если нужны уточнения у пользователя — задай короткий вопрос обычным текстом БЕЗ блоков <<<SEARCH.";
 const DB_NAME = "KodMasterDB", DB_VERSION = 1, STORE_CHATS = "chats", STORE_SETTINGS = "settings";
 let db = null, chats = [], activeChatId = null, globalRules = "", apiKey = "", currentMode = "code";
-let selectedChatModel = "dsChat", selectedCodeModel = "claude", learnedPreferences = "";
+let selectedChatModel = "dsChat", selectedCodeModel = "dsCode", learnedPreferences = "";
 const chatTasks = new Map();
 let renameTargetId = null, deleteTargetId = null, searchMatches = [], currentMatchIdx = -1, pendingFiles = [];
-let usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
+let usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, dsCode: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, kimiPro: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 const apiKeyInput = document.getElementById("apiKeyInput"), saveKeyBtn = document.getElementById("saveKeyBtn"), openRulesBtn = document.getElementById("openRulesBtn"), newChatBtn = document.getElementById("newChatBtn");
 const tabsList = document.getElementById("tabsList"), chatMessages = document.getElementById("chatMessages"), attachedFilesBar = document.getElementById("attachedFilesBar"), fileUploadInput = document.getElementById("fileUploadInput"), attachFileBtn = document.getElementById("attachFileBtn");
 const emojiPickerBtn = document.getElementById("emojiPickerBtn"), emojiPopover = document.getElementById("emojiPopover");
 const userPromptInput = document.getElementById("userPromptInput"), sendDeepSeekBtn = document.getElementById("sendDeepSeekBtn"), runClaudeBtn = document.getElementById("runClaudeBtn"), stopGenBtn = document.getElementById("stopGenBtn");
 const chatModelDsBtn = document.getElementById("chatModelDsBtn"), chatModelHaikuBtn = document.getElementById("chatModelHaikuBtn");
-const canvasSpinner = document.getElementById("canvasSpinner"), modelClaudeBtn = document.getElementById("modelClaudeBtn"), modelQwenBtn = document.getElementById("modelQwenBtn"), modelKimiBtn = document.getElementById("modelKimiBtn");
+const canvasSpinner = document.getElementById("canvasSpinner"), modelDsCodeBtn = document.getElementById("modelDsCodeBtn"), modelKimiBtn = document.getElementById("modelKimiBtn"), modelKimiProBtn = document.getElementById("modelKimiProBtn");
 const modeCodeBtn = document.getElementById("modeCodeBtn"), modePreviewBtn = document.getElementById("modePreviewBtn"), searchBox = document.getElementById("searchBox"), codeSearchInput = document.getElementById("codeSearchInput");
 const searchCount = document.getElementById("searchCount"), searchPrevBtn = document.getElementById("searchPrevBtn"), searchNextBtn = document.getElementById("searchNextBtn"), copyCodeBtn = document.getElementById("copyCodeBtn"), clearCodeBtn = document.getElementById("clearCodeBtn");
 const nppContainer = document.getElementById("nppContainer"), nppGutter = document.getElementById("nppGutter"), nppHighlight = document.getElementById("nppHighlight"), nppTextarea = document.getElementById("nppTextarea");
 const previewContainer = document.getElementById("previewContainer"), pythonBanner = document.getElementById("pythonBanner"), previewIframe = document.getElementById("previewIframe"), pythonReadonlyView = document.getElementById("pythonReadonlyView");
 const statusText = document.getElementById("statusText"), codeStats = document.getElementById("codeStats"), toastEl = document.getElementById("toast");
-const lastActionStat = document.getElementById("lastActionStat"), totalDsChatStat = document.getElementById("totalDsChatStat"), totalHaikuStat = document.getElementById("totalHaikuStat"), totalQwenStat = document.getElementById("totalQwenStat"), totalKimiStat = document.getElementById("totalKimiStat"), totalClaudeStat = document.getElementById("totalClaudeStat");
+const lastActionStat = document.getElementById("lastActionStat"), totalDsChatStat = document.getElementById("totalDsChatStat"), totalHaikuStat = document.getElementById("totalHaikuStat"), totalDsCodeStat = document.getElementById("totalDsCodeStat"), totalKimiStat = document.getElementById("totalKimiStat"), totalKimiProStat = document.getElementById("totalKimiProStat");
+
 const resetStatsBtn = document.getElementById("resetStatsBtn"), balanceValue = document.getElementById("balanceValue"), refreshBalanceBtn = document.getElementById("refreshBalanceBtn");
 const rulesModal = document.getElementById("rulesModal"), globalRulesTextarea = document.getElementById("globalRulesTextarea"), renameModal = document.getElementById("renameModal"), renameInput = document.getElementById("renameInput");
 const deleteModal = document.getElementById("deleteModal"), deleteChatName = document.getElementById("deleteChatName"), imagePreviewModal = document.getElementById("imagePreviewModal"), imagePreviewTitle = document.getElementById("imagePreviewTitle"), imagePreviewFull = document.getElementById("imagePreviewFull");
@@ -354,9 +358,9 @@ const last = usageStats.lastAction;
 lastActionStat.innerHTML = (last && last.tokens > 0) ? `Последнее (${last.modelLabel}): <strong>${formatInt(last.tokens)} ед. (${formatRub(last.rub)})</strong>` : `Последнее: <strong>0 ед. (0,00 ₽)</strong>`;
 totalDsChatStat.innerHTML = `DeepSeek: <strong>${formatRub(usageStats.dsChat.rub)}</strong>`;
 totalHaikuStat.innerHTML = `Haiku 5.5: <strong>${formatRub(usageStats.haiku.rub)}</strong>`;
-totalQwenStat.innerHTML = `Qwen3: <strong>${formatRub(usageStats.qwen.rub)}</strong>`;
-totalKimiStat.innerHTML = `Kimi 2.7: <strong>${formatRub(usageStats.kimi.rub)}</strong>`;
-totalClaudeStat.innerHTML = `Claude: <strong>${formatRub(usageStats.claude.rub)}</strong>`;
+totalDsCodeStat.innerHTML = "DS Код: <strong>" + formatRub(usageStats.dsCode.rub) + "</strong>";
+totalKimiStat.innerHTML = "Kimi 2.7: <strong>" + formatRub(usageStats.kimi.rub) + "</strong>";
+totalKimiProStat.innerHTML = "Kimi 3.1: <strong>" + formatRub(usageStats.kimiPro.rub) + "</strong>";
 }
 async function recordUsage(modelKey, promptTokens, completionTokens) {
 const priceInfo = MODEL_PRICES[modelKey];
@@ -386,7 +390,7 @@ else balanceValue.textContent = "—";
 }
 refreshBalanceBtn.addEventListener("click", () => fetchProxyBalance(false));
 resetStatsBtn.addEventListener("click", async () => {
-usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, qwen: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, claude: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
+usageStats = { dsChat: { tokens: 0, rub: 0 }, haiku: { tokens: 0, rub: 0 }, dsCode: { tokens: 0, rub: 0 }, kimi: { tokens: 0, rub: 0 }, kimiPro: { tokens: 0, rub: 0 }, lastAction: { modelLabel: "", tokens: 0, rub: 0 } };
 updateBillingUI();
 await dbSaveSetting("usageStats", usageStats);
 showToast("Счётчики расходов обнулены.");
@@ -421,14 +425,14 @@ chatModelHaikuBtn.addEventListener("click", () => selectChatModel("haiku"));
 async function selectCodeModel(modelKey) {
 if (!CODE_MODELS[modelKey]) return;
 selectedCodeModel = modelKey;
-modelClaudeBtn.classList.toggle("active", modelKey === "claude");
-modelQwenBtn.classList.toggle("active", modelKey === "qwen");
+modelDsCodeBtn.classList.toggle("active", modelKey === "dsCode");
 modelKimiBtn.classList.toggle("active", modelKey === "kimi");
+modelKimiProBtn.classList.toggle("active", modelKey === "kimiPro");
 await dbSaveSetting("selectedCodeModel", selectedCodeModel);
 }
-modelClaudeBtn.addEventListener("click", () => selectCodeModel("claude"));
-modelQwenBtn.addEventListener("click", () => selectCodeModel("qwen"));
+modelDsCodeBtn.addEventListener("click", () => selectCodeModel("dsCode"));
 modelKimiBtn.addEventListener("click", () => selectCodeModel("kimi"));
+modelKimiProBtn.addEventListener("click", () => selectCodeModel("kimiPro"));
 async function createNewChat(customTitle) {
 const idx = chats.length + 1;
 const chat = {
@@ -1301,7 +1305,8 @@ if (isActiveChatBusy()) return;
 if (!apiKey || !apiKey.trim()) { showToast("Сначала введите и сохраните ключ Прокси АПИ в верхней панели."); apiKeyInput.focus(); return; }
 const prompt = userPromptInput.value.trim(), chat = getActiveChat();
 if (!chat) return;
-const modelKey = selectedCodeModel, modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.claude;
+const modelKey = selectedCodeModel, modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.dsCode;
+
 const originalFullCode = nppTextarea.value || "";
 const existingCode = originalFullCode.trim(), isPatchMode = existingCode.length > 0;
 const hasAttachments = Array.isArray(pendingFiles) && pendingFiles.length > 0;
@@ -1588,7 +1593,8 @@ if (apiKey) { apiKeyInput.value = apiKey; fetchProxyBalance(true); }
 const savedStats = await dbGetSetting("usageStats");
 if (savedStats && typeof savedStats === "object") {
 usageStats = { ...usageStats, ...savedStats };
-["dsChat", "haiku", "qwen", "kimi", "claude"].forEach(k => { if (!usageStats[k] || typeof usageStats[k] !== "object") usageStats[k] = { tokens: 0, rub: 0 }; });
+["dsChat", "haiku", "dsCode", "kimi", "kimiPro"].forEach(k => { if (!usageStats[k] || typeof usageStats[k] !== "object") usageStats[k] = { tokens: 0, rub: 0 }; });
+
 }
 updateBillingUI();
 globalRules = await dbGetSetting("globalRules");
