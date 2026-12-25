@@ -75,9 +75,9 @@ body { font-family: "Google Sans Flex", "Google Sans", "Inter", -apple-system, B
 .tabs-bar { border-radius: 14px; padding: 5px 8px; display: flex; align-items: center; gap: 8px; overflow-x: auto; }
 .new-chat-btn { flex-shrink: 0; }
 .tabs-list { display: flex; align-items: center; gap: 6px; overflow-x: auto; flex: 1; padding: 1px 0; }
-.tab-item { background: rgba(255, 255, 255, 0.5); color: var(--text-muted); padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; border: 1px solid transparent; max-width: 210px; user-select: none; transition: all 0.16s ease; }
-.tab-item:hover { background: rgba(255, 255, 255, 0.85); color: #0f172a; }
-.tab-item.active { background: #ffffff; color: #0f172a; border-color: rgba(100, 116, 139, 0.35); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); font-weight: 600; }
+.tab-item { background: var(--tab-bg, rgba(255, 255, 255, 0.5)); color: #334155; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; border: 1px solid var(--tab-border, transparent); max-width: 210px; user-select: none; transition: all 0.16s ease; }
+.tab-item:hover { filter: brightness(0.97); color: #0f172a; }
+.tab-item.active { background: var(--tab-active-bg, #ffffff); color: #0f172a; border-color: var(--tab-active-border, rgba(100, 116, 139, 0.45)); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09); font-weight: 600; }
 .tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-edit, .tab-close { font-size: 11px; color: #94a3b8; width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .tab-edit:hover { background: rgba(100, 116, 139, 0.16); color: #0f172a; }
@@ -446,11 +446,24 @@ await dbSaveSetting("activeChatId", activeChatId);
 renderTabs();
 loadActiveChatToUI();
 }
+const TAB_PALETTE = [
+{ bg: "rgba(224, 242, 254, 0.58)", border: "rgba(125, 211, 252, 0.5)", activeBg: "#e0f2fe", activeBorder: "#38bdf8" },
+{ bg: "rgba(209, 250, 229, 0.58)", border: "rgba(110, 231, 183, 0.5)", activeBg: "#d1fae5", activeBorder: "#34d399" },
+{ bg: "rgba(237, 233, 254, 0.58)", border: "rgba(196, 181, 253, 0.5)", activeBg: "#ede9fe", activeBorder: "#a78bfa" },
+{ bg: "rgba(254, 243, 199, 0.58)", border: "rgba(252, 211, 77, 0.5)", activeBg: "#fef3c7", activeBorder: "#fbbf24" },
+{ bg: "rgba(255, 228, 230, 0.58)", border: "rgba(253, 164, 175, 0.5)", activeBg: "#ffe4e6", activeBorder: "#fb7185" },
+{ bg: "rgba(224, 231, 255, 0.58)", border: "rgba(165, 180, 252, 0.5)", activeBg: "#e0e7ff", activeBorder: "#818cf8" }
+];
 function renderTabs() {
 tabsList.innerHTML = "";
-chats.forEach(chat => {
+chats.forEach((chat, index) => {
+const pal = TAB_PALETTE[index % TAB_PALETTE.length];
 const tab = document.createElement("div");
 tab.className = "tab-item" + (chat.id === activeChatId ? " active" : "");
+tab.style.setProperty("--tab-bg", pal.bg);
+tab.style.setProperty("--tab-border", pal.border);
+tab.style.setProperty("--tab-active-bg", pal.activeBg);
+tab.style.setProperty("--tab-active-border", pal.activeBorder);
 const titleSpan = document.createElement("span");
 titleSpan.className = "tab-title";
 titleSpan.textContent = chat.title;
@@ -1114,7 +1127,12 @@ if (chat.id === activeChatId) statusText.textContent = `DeepSeek считыва�
 const visionRes = await streamSinglePass({ model: CHAT_MODELS.dsChat.id, maxTokens: 2048, useStreamOptions: true, thinkingMode: "disabled", systemPrompt: "Кратко и точно перепиши весь текст и ключевые детали интерфейса с прикреплённого изображения без лишней воды.", messagesPayload: [{ role: "user", content: [{ type: "text", text: "Извлеки текст и суть с этого изображения:" }, { type: "image_url", image_url: { url: imgObj.dataUrl } }] }], signal: signal, onChunk: () => {} });
 
 await recordUsage("dsChat", visionRes.promptTokens, visionRes.completionTokens);
-extractedImagesText += `\n\n--- РАСПОЗНАННЫЙ ТЕКСТ С ИЗОБРАЖЕНИЯ «${imgObj.name}» ---\n${visionRes.text || ""}`;
+const recognizedPiece = `\n\n--- РАСПОЗНАННЫЙ ТЕКСТ С ИЗОБРАЖЕНИЯ «${imgObj.name}» ---\n${visionRes.text || ""}`;
+extractedImagesText += recognizedPiece;
+if (Array.isArray(chat._lastConsumedAttachments)) {
+const origAtt = chat._lastConsumedAttachments.find(a => a.name === imgObj.name && a.type === "image");
+if (origAtt) origAtt.extractedText = recognizedPiece;
+}
 }
 }
 }
@@ -1133,7 +1151,19 @@ const onExternalAbort = () => reqController.abort();
 if (signal) { if (signal.aborted) reqController.abort(); else signal.addEventListener("abort", onExternalAbort, { once: true }); }
 const firstByteTimer = setTimeout(() => { if (!firstByteReceived) { timedOut = true; reqController.abort(); } }, FIRST_BYTE_TIMEOUT_MS);
 try {
-const response = await fetch(PROXY_API_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() }, body: JSON.stringify(requestBody), signal: reqController.signal });
+let response = null;
+for (let attempt429 = 0; attempt429 <= 2; attempt429++) {
+response = await fetch(PROXY_API_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey.trim() }, body: JSON.stringify(requestBody), signal: reqController.signal });
+if (response.status !== 429 || attempt429 === 2) break;
+clearTimeout(firstByteTimer);
+await new Promise((resolve, reject) => {
+const waitTimer = setTimeout(resolve, 3000);
+if (signal) {
+if (signal.aborted) { clearTimeout(waitTimer); reject(new DOMException("Aborted", "AbortError")); }
+else signal.addEventListener("abort", () => { clearTimeout(waitTimer); reject(new DOMException("Aborted", "AbortError")); }, { once: true });
+}
+});
+}
 if (!response.ok) {
 clearTimeout(firstByteTimer);
 let errDetail = "Код ошибки: " + response.status;
@@ -1288,6 +1318,16 @@ if (lastUserIdx <= lastLogIdx) {
 showToast("Напишите в поле ввода, что именно нужно изменить в коде.");
 userPromptInput.focus();
 return;
+}
+}
+const priceInfo = MODEL_PRICES[modelKey];
+if (priceInfo) {
+const estInTokens = estimateTokens(originalFullCode + prompt + globalRules) + 1200;
+const estOutTokens = isPatchMode ? 1200 : Math.max(3000, estimateTokens(prompt) * 4);
+const estCostRub = (estInTokens / 1000000) * priceInfo.inputPerM + (estOutTokens / 1000000) * priceInfo.outputPerM;
+if (estCostRub >= 10) {
+const okToSend = window.confirm(`Внимание: ожидаемая стоимость этого запроса (${modelConfig.label}) составит примерно ${formatRub(estCostRub)}. Продолжить?`);
+if (!okToSend) return;
 }
 }
 userPromptInput.value = ""; chat.draftPrompt = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
