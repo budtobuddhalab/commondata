@@ -1028,9 +1028,15 @@ let updatedCode = baseCode, appliedCount = 0, failedCount = 0, match;
 const failedBlocks = [];
 while ((match = blockRegex.exec(cleanResp)) !== null) {
 const searchStr = match[1], replaceStr = match[2];
-if (searchStr.length > 0 && updatedCode.includes(searchStr)) { updatedCode = updatedCode.replace(searchStr, () => replaceStr); appliedCount++; }
+if (searchStr.length > 0 && updatedCode.includes(searchStr)) {
+const firstIdx = updatedCode.indexOf(searchStr);
+const secondIdx = updatedCode.indexOf(searchStr, firstIdx + 1);
+if (secondIdx !== -1) { failedCount++; failedBlocks.push({ search: searchStr, replace: replaceStr }); }
+else { updatedCode = updatedCode.replace(searchStr, () => replaceStr); appliedCount++; }
+}
 else { failedCount++; failedBlocks.push({ search: searchStr, replace: replaceStr }); }
 }
+
 return { updatedCode, appliedCount, failedCount, failedBlocks };
 }
 function collectCodeAnchors(code) {
@@ -1045,7 +1051,8 @@ return anchors;
 function findUnrequestedRemovals(oldCode, newCode, requestText) {
 const before = collectCodeAnchors(oldCode), after = collectCodeAnchors(newCode);
 const text = (requestText || "").toLowerCase().replace(/(^|\s)не\s+\S*?(?:удал|убер|убир|убра|вычист|снес|выкин|сотр|избав)\S*/g, " ");
-if (/(удал|убер|убир|убра|вычист|снес|выкин|сотр|избав)/.test(text)) return [];
+if (/(удал|убер|убир|убра|вычист|снес|выкин|сотр|избав|замен|переимен|объедин|передел|вместо)/.test(text)) return [];
+
 const lost = [];
 before.forEach((info, key) => { if (!after.has(key) && !text.includes(info.name.toLowerCase())) lost.push(info.label); });
 return lost;
@@ -1293,7 +1300,13 @@ if (chat.id === activeChatId && currentMode !== "code") switchMode("code");
 const baseCoderSystem = isPatchMode ? SYSTEM_ROLE_CODER_PATCH : SYSTEM_ROLE_CODER_NEW;
 let combinedSystem = globalRules.trim() ? `${baseCoderSystem}\n\nПРАВИЛА ИЗ БАЗЫ ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n${globalRules.trim()}` : baseCoderSystem;
 if (learnedPreferences && learnedPreferences.trim()) combinedSystem += "\n\nУЧТЁННЫЕ ПРЕДПОЧТЕНИЯ ПОЛЬЗОВАТЕЛЯ ПО ОЦЕНКАМ:\n" + learnedPreferences.trim();
-const conversation = buildSharedConversationHistory(chat.messages.slice(0, -1));
+const rawConversation = buildSharedConversationHistory(chat.messages.slice(0, -1));
+const conversation = isPatchMode ? rawConversation.map(msg => {
+if (typeof msg.content === "string" && msg.content.length > 4000) {
+return { role: msg.role, content: msg.content.slice(0, 1500) + "\n... [старая версия кода или длинный текст сокращены для экономии, актуальный код передан ниже] ..." };
+}
+return msg;
+}) : rawConversation;
 if (attData.imagePartsForCurrentTurn.length > 0 && conversation.length > 0) {
 const lastTurn = conversation[conversation.length - 1];
 lastTurn.content = [{ type: "text", text: lastTurn.content }, ...attData.imagePartsForCurrentTurn];
@@ -1301,6 +1314,7 @@ lastTurn.content = [{ type: "text", text: lastTurn.content }, ...attData.imagePa
 let taskInstruction = isPatchMode
 ? `Текущий код в окне редактора:\n${originalFullCode}\n\nВыдай ТОЛЬКО точечные блоки замен <<<SEARCH ... === ... >>> для внесения строго согласованных правок. Не переписывай весь файл, не добавляй ничего самовольно и не разбивай код на отдельные файлы!`
 : "Сформируй полный рабочий код по обсуждённой задаче в одном едином файле без сокращений и без самовольных добавлений.";
+
 if (prompt) taskInstruction += `\nУказание пользователя: ${prompt}`;
 conversation.push({ role: "user", content: taskInstruction });
 setGeneratingState(true, true, isPatchMode ? `${modelConfig.label} формирует правки...` : `${modelConfig.label} пишет код...`);
