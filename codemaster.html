@@ -435,8 +435,9 @@ id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
 title: customTitle || ("Проект №" + idx),
 createdAt: Date.now(),
 messages: [{ role: "deepseek", authorLabel: "DeepSeek", text: "Привет! Опиши задачу, вставь скриншот (`Ctrl+V`) или прикрепи файлы через `+`. Все модели видят общую переписку и код справа." }],
-attachments: [], code: "", codeDirty: false, lastSentCode: ""
+attachments: [], code: "", codeDirty: false, lastSentCode: "", draftPrompt: "", viewMode: "code"
 };
+
 chats.push(chat);
 activeChatId = chat.id;
 await dbSaveChat(chat);
@@ -473,15 +474,17 @@ const chat = getActiveChat();
 if (!chat) return;
 if (!Array.isArray(chat.attachments)) chat.attachments = [];
 pendingFiles = chat.attachments;
+userPromptInput.value = chat.draftPrompt || "";
 renderAttachedFiles();
 renderMessages(chat.messages);
 nppTextarea.value = chat.code || "";
 updateEditorVisuals();
 performSearch();
-if (currentMode === "preview") renderPreview();
+switchMode(chat.viewMode || "code");
 refreshBusyUI();
 if (!isActiveChatBusy()) statusText.textContent = "Готово.";
 }
+
 function getMessageAuthorTitle(m) {
 if (m.authorLabel) return m.authorLabel;
 if (m.role === "user") return "Вы";
@@ -863,8 +866,11 @@ const textContent = await file.text();
 if (looksLikeCodeFile(file.name, textContent)) {
 applyCodeToChat(targetChat, textContent, true);
 targetChat.messages.push({ role: "claude-log", authorLabel: "Редактор кода", text: `Загружен файл с кодом «${file.name}» (${textContent.split("\n").length} строк) в правое окно.` });
-renderMessages(targetChat.messages); await dbSaveChat(targetChat); showToast(`Код из «${file.name}» загружен в правое окно.`);
-} else {
+if (targetChat.id === activeChatId) renderMessages(targetChat.messages);
+await dbSaveChat(targetChat);
+if (targetChat.id === activeChatId) showToast(`Код из «${file.name}» загружен в правое окно.`);
+}
+ else {
 targetChat.attachments.push({ type: "text", name: file.name, content: textContent });
 if (targetChat.id === activeChatId) { pendingFiles = targetChat.attachments; renderAttachedFiles(); }
 await dbSaveChat(targetChat); showToast(`Файл «${file.name}» прикреплён.`);
@@ -947,6 +953,8 @@ return /(^|\n)\s*(def\s+\w+\s*\(|import\s+\w+|from\s+\w+\s+import|if\s+__name__\
 }
 function switchMode(mode) {
 currentMode = mode;
+const chat = getActiveChat();
+if (chat && chat.viewMode !== mode) { chat.viewMode = mode; dbSaveChat(chat); }
 const isCode = mode === "code";
 modeCodeBtn.classList.toggle("active", isCode);
 modePreviewBtn.classList.toggle("active", !isCode);
@@ -955,6 +963,7 @@ previewContainer.style.display = isCode ? "none" : "flex";
 searchBox.style.display = isCode ? "flex" : "none";
 if (!isCode) renderPreview();
 }
+
 function renderPreview() {
 const code = nppTextarea.value;
 if (isPythonCode(code)) {
@@ -1172,7 +1181,8 @@ const prompt = userPromptInput.value.trim(), chat = getActiveChat();
 if ((!prompt && pendingFiles.length === 0) || !chat) return;
 const chatModelCfg = CHAT_MODELS[selectedChatModel] || CHAT_MODELS.dsChat;
 const userDisplayText = prompt || `Проанализируй прикреплённые материалы (${pendingFiles.map(f => f.name).join(", ")}).`;
-userPromptInput.value = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+userPromptInput.value = ""; chat.draftPrompt = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+
 const setGeneratingState = (busy, codeGen, status) => setChatGenerating(chat, busy, codeGen, status);
 setGeneratingState(true, false, `${chatModelCfg.label} готовит ответ...`);
 try {
@@ -1217,7 +1227,8 @@ if (!chat) return;
 const modelKey = selectedCodeModel, modelConfig = CODE_MODELS[modelKey] || CODE_MODELS.claude;
 const originalFullCode = nppTextarea.value || "";
 const existingCode = originalFullCode.trim(), isPatchMode = existingCode.length > 0;
-userPromptInput.value = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+userPromptInput.value = ""; chat.draftPrompt = ""; const abortController = new AbortController(); registerChatTask(chat, abortController);
+
 const setGeneratingState = (busy, codeGen, status) => setChatGenerating(chat, busy, codeGen, status);
 setGeneratingState(true, true, `${modelConfig.label} готовит код...`);
 let logMsg = null;
@@ -1247,7 +1258,8 @@ let rawModelOutput = "", totalInTokens = 0, totalOutTokens = 0;
 const MAX_CONTINUATIONS = 5;
 for (let partIdx = 0; partIdx <= MAX_CONTINUATIONS; partIdx++) {
 const prefixBeforePart = rawModelOutput;
-if (partIdx > 0) { setGeneratingState(true, true, `${modelConfig.label} дописывает часть №${partIdx + 1}...`); logMsg.text = `${modelConfig.label} дописывает продолжение ответа (часть ${partIdx + 1})...`; renderMessages(chat.messages); }
+if (partIdx > 0) { setGeneratingState(true, true, `${modelConfig.label} дописывает часть №${partIdx + 1}...`); logMsg.text = `${modelConfig.label} дописывает продолжение ответа (часть ${partIdx + 1})...`; if (chat.id === activeChatId) renderMessages(chat.messages); }
+
 const passResult = await streamSinglePass({
 model: modelConfig.id, maxTokens: modelConfig.maxTokens, useStreamOptions: modelConfig.useStreamOptions, thinkingMode: modelConfig.thinkingMode, systemPrompt: combinedSystem, messagesPayload: conversation, signal: abortController.signal,
 onChunk: (partialChunk) => {
@@ -1370,8 +1382,13 @@ showToast("Генерация остановлена.");
 }
 } finally { renderMessages(chat.messages); await dbSaveChat(chat); setGeneratingState(false, false); }
 });
+userPromptInput.addEventListener("input", () => {
+const chat = getActiveChat();
+if (chat) { chat.draftPrompt = userPromptInput.value; dbSaveChat(chat); }
+});
 userPromptInput.addEventListener("keydown", (e) => {
 if (e.key === "Enter" && !e.shiftKey) {
+
 e.preventDefault();
 if (isActiveChatBusy() || sendDeepSeekBtn.disabled) { showToast("Дождитесь окончания текущего ответа или нажмите «Стоп»."); return; }
 sendDeepSeekBtn.click();
