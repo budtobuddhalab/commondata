@@ -985,10 +985,11 @@ pythonBanner.style.display = "block"; previewIframe.style.display = "none"; pyth
 } else {
 pythonBanner.style.display = "none"; pythonReadonlyView.style.display = "none"; previewIframe.style.display = "block";
 const htmlToRender = code || "<div style='font-family:sans-serif;padding:24px;color:#64748b;'>Окно кода пустое. Напишите код или нажмите «Написать код» слева.</div>";
-previewIframe.srcdoc = "";
-requestAnimationFrame(() => { previewIframe.srcdoc = htmlToRender; });
+previewIframe.removeAttribute("srcdoc");
+previewIframe.srcdoc = htmlToRender;
 }
 }
+
 
 modeCodeBtn.addEventListener("click", () => switchMode("code"));
 modePreviewBtn.addEventListener("click", () => switchMode("preview"));
